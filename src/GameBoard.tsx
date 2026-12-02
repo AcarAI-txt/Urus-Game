@@ -324,6 +324,7 @@ export function GameBoard() {
   }, [battleBanner?.id]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [holyHudOpen, setHolyHudOpen] = useState(false);
+  const [boardPickListOpen, setBoardPickListOpen] = useState(false);
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [iosFsHint, setIosFsHint] = useState(false);
@@ -1500,7 +1501,7 @@ export function GameBoard() {
 
     if (card.id === "tepki-bayulgen-merhameti") return ps[pi].debts.length > 0 || ps[pi].soldiers < 400;
     if (card.id === "tepki-salgin-2") return cityIds.some((id) => own[id].vebaTurns > 0);
-    if (card.id === "kendi-kan-davasi") return ps.length >= 3;
+    if (card.id === "kendi-kan-davasi") return ps.filter((p) => p.id !== pi && activeSeats[p.id] !== false).length >= 2;
     if (card.id === "kendi-ulak" || card.id === "yeni-ragnar-lothbrok" || card.id === "tepki-yel-ana-nefesi") return true;
     if (card.id === "tepki-ganimet-paylasimi") {
       return (
@@ -2039,6 +2040,7 @@ export function GameBoard() {
   }
 
   function openModal(m: Modal) {
+    setBoardPickListOpen(false);
     setModal(m);
     setPhase("modal");
   }
@@ -2793,7 +2795,7 @@ export function GameBoard() {
       playersRef.current[targetId].noCardPlayTurns === 0 &&
       playersRef.current[targetId].soldiers >= 150 &&
       playersRef.current[targetId].hand.includes("ekn-gumus-akce") &&
-      playersRef.current.length > 2
+      playersRef.current.filter((p) => activeSeatsRef.current[p.id] !== false).length > 2
     ) {
       openModal({ kind: "gumusAkceRedirect", caster: pi, victim: targetId, cardId, cardIdx, kindMode: "player" });
       return;
@@ -6259,19 +6261,58 @@ export function GameBoard() {
     }
 
     if (modal.kind === "babaYagaPick") {
+      const canActHere = !isMultiplayer || turn === mpSeat;
+      const destSquares = boardData.filter((sqObj) => sqObj.id !== active.position);
+      destSquares.forEach((sqObj) => {
+        mpBtn(`sqpick-${sqObj.id}`, () => pickSquare(sqObj.id));
+      });
+      const cancelBabaYaga = mpBtn("babayaga-cancel", () => {
+        setBoardPickListOpen(false);
+        setModal(null);
+        setPhase(afterRef.current);
+      });
       return (
-        <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Baba Yaga">
-          <h2 className="font-display text-lg tracking-widest text-gold">Baba Yaga · Gezen Kulübe</h2>
-          <p className="text-xs text-parchment">Tahtada gitmek istediğin herhangi bir kareye tıkla!</p>
-          <button
-            className="btn-rune btn-blood"
-            onClick={() => {
-              setModal(null);
-              setPhase(afterRef.current);
-            }}
-          >
-            Vazgeç
-          </button>
+        <div className="modal-panel modal-panel-board-pick" role="dialog" aria-modal="true" aria-label="Baba Yaga">
+          <h2 className="font-display text-sm sm:text-lg tracking-widest text-gold">Baba Yaga · Gezen Kulübe</h2>
+          <p className="text-[11px] sm:text-xs text-parchment leading-snug">
+            {canActHere
+              ? "Tahtada gitmek istediğin herhangi bir kareye doğrudan tıkla!"
+              : `⏳ ${active.name} gideceği kareyi seçiyor...`}
+          </p>
+          {canActHere && boardPickListOpen && (
+            <div className="grid max-h-[26vh] w-full max-w-xs grid-cols-2 gap-1 overflow-y-auto px-1">
+              {destSquares.map((sqObj) => (
+                <button
+                  key={sqObj.id}
+                  type="button"
+                  className="btn-city text-[0.62rem] py-1"
+                  data-mp-act={`sqpick-${sqObj.id}`}
+                  onClick={mpModalActsRef.current[`sqpick-${sqObj.id}`]}
+                >
+                  {sqObj.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {canActHere && (
+            <div className="flex flex-wrap justify-center gap-1.5">
+              <button
+                type="button"
+                className="btn-rune text-[0.66rem] sm:text-xs px-2.5 py-1"
+                onClick={() => setBoardPickListOpen((v) => !v)}
+              >
+                {boardPickListOpen ? "Listeyi Gizle" : "Listeden Seç"}
+              </button>
+              <button
+                type="button"
+                className="btn-rune btn-blood text-[0.66rem] sm:text-xs px-2.5 py-1"
+                data-mp-act="babayaga-cancel"
+                onClick={cancelBabaYaga}
+              >
+                Vazgeç
+              </button>
+            </div>
+          )}
         </div>
       );
     }
@@ -7840,10 +7881,44 @@ export function GameBoard() {
         );
         break;
 
-      case "goc":
+      case "goc": {
+        const canActHere = !isMultiplayer || turn === mpSeat;
+        const destSquares = boardData.filter((sqObj) => sqObj.id !== active.position);
+        destSquares.forEach((sqObj) => {
+          mpBtn(`sqpick-${sqObj.id}`, () => pickSquare(sqObj.id));
+        });
         title = "Göç";
-        text = "Tahtadan ışınlanmak istediğin kareyi seç.";
+        text = canActHere
+          ? "Tahtada ışınlanmak istediğin kareye tıkla (veya listeden seç):"
+          : `⏳ ${active.name} gideceği kareyi seçiyor...`;
+        body = canActHere ? (
+          <>
+            {boardPickListOpen && (
+              <div className="grid max-h-[26vh] w-full max-w-xs grid-cols-2 gap-1 overflow-y-auto px-1">
+                {destSquares.map((sqObj) => (
+                  <button
+                    key={sqObj.id}
+                    type="button"
+                    className="btn-city text-[0.62rem] py-1"
+                    data-mp-act={`sqpick-${sqObj.id}`}
+                    onClick={mpModalActsRef.current[`sqpick-${sqObj.id}`]}
+                  >
+                    {sqObj.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              className="btn-rune text-[0.66rem] sm:text-xs px-2.5 py-1"
+              onClick={() => setBoardPickListOpen((v) => !v)}
+            >
+              {boardPickListOpen ? "Listeyi Gizle" : "Listeden Seç"}
+            </button>
+          </>
+        ) : null;
         break;
+      }
 
       case "manip": {
         const { a, b } = modal;
@@ -8174,18 +8249,21 @@ export function GameBoard() {
       case "kanDavasi": {
         title = "Kan Davası";
         if (modal.p1 === null || modal.p2 === null) {
+          const candPlayers = players.filter((p) => p.id !== turn && p.id !== modal.p1 && activeSeats[p.id] !== false);
           text = modal.p1 === null ? "Düelloya girecek 1. rakibi seç:" : `${players[modal.p1].name} ile savaşacak 2. rakibi seç:`;
           body = (
             <>
-              <div className="flex flex-wrap justify-center gap-2">
-                {players
-                  .filter((p) => p.id !== turn && p.id !== modal.p1 && activeSeats[p.id] !== false)
-                  .map((p) =>
+              {candPlayers.length > 0 ? (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {candPlayers.map((p) =>
                     playerBtn(p.id, () =>
                       modal.p1 === null ? setModal({ ...modal, p1: p.id }) : setModal({ ...modal, p2: p.id }),
                     ),
                   )}
-              </div>
+                </div>
+              ) : (
+                <p className="text-xs text-amber-200/80">Bu kart için en az 2 aktif rakip gerekli.</p>
+              )}
               {cancelBtn}
             </>
           );
@@ -8248,7 +8326,11 @@ export function GameBoard() {
           text = "Vebalı şehri seç:";
           body = (
             <>
-              <div className="city-list">{afflicted.map((id) => cityBtn(id, () => setModal({ ...modal, fromCity: id })))}</div>
+              {afflicted.length > 0 ? (
+                <div className="city-list">{afflicted.map((id) => cityBtn(id, () => setModal({ ...modal, fromCity: id })))}</div>
+              ) : (
+                <p className="text-xs text-amber-200/80">Şu anda vebalı şehir yok.</p>
+              )}
               {cancelBtn}
             </>
           );
@@ -8448,17 +8530,19 @@ export function GameBoard() {
                     const rollBySeat = new Map<number, number>();
                     activeList.forEach((p, idx) => rollBySeat.set(p.id, modal.rolls[idx]));
                     const rivals = activeList.filter((p) => p.id !== turn);
-                    const minR = Math.min(...rivals.map((p) => rollBySeat.get(p.id) ?? 6));
-                    const loser = rivals.find((p) => (rollBySeat.get(p.id) ?? 6) === minR)!;
-                    const lCities = getOwnedCities(loser.id, ownersRef.current);
-                    if (lCities.length > 0) {
-                      const c = ownersRef.current[lCities[0]];
-                      const halfRent = Math.floor((c.taht ? TAX_TAHT : TAX) / 2);
-                      const paid = Math.min(halfRent, playersRef.current[loser.id].soldiers);
-                      updatePlayers((ps) =>
-                        ps.map((p, i) => (i === loser.id ? { ...p, soldiers: p.soldiers - paid } : i === turn ? { ...p, soldiers: p.soldiers + paid } : p)),
-                      );
-                      addLog(`🌙 Gece Baskını: En düşük ${loser.name} (${minR}) → ${paid} Asker alındı!`);
+                    if (rivals.length > 0) {
+                      const minR = Math.min(...rivals.map((p) => rollBySeat.get(p.id) ?? 6));
+                      const loser = rivals.find((p) => (rollBySeat.get(p.id) ?? 6) === minR);
+                      const lCities = loser ? getOwnedCities(loser.id, ownersRef.current) : [];
+                      if (loser && lCities.length > 0) {
+                        const c = ownersRef.current[lCities[0]];
+                        const halfRent = Math.floor((c.taht ? TAX_TAHT : TAX) / 2);
+                        const paid = Math.min(halfRent, playersRef.current[loser.id].soldiers);
+                        updatePlayers((ps) =>
+                          ps.map((p, i) => (i === loser.id ? { ...p, soldiers: p.soldiers - paid } : i === turn ? { ...p, soldiers: p.soldiers + paid } : p)),
+                        );
+                        addLog(`🌙 Gece Baskını: En düşük ${loser.name} (${minR}) → ${paid} Asker alındı!`);
+                      }
                     }
                     afterRef.current = "end";
                     closeAndEnd();
@@ -8474,8 +8558,14 @@ export function GameBoard() {
       }
 
       case "mergenPick": {
-        const cid = players[modal.target].hand[modal.cardIdx];
-        const card = cardById(cid)!;
+        const cid = players[modal.target]?.hand[modal.cardIdx];
+        const card = cid ? cardById(cid) : undefined;
+        if (!cid || !card) {
+          title = "Mergen'in Oku";
+          text = `${players[modal.target]?.name ?? "Rakip"}'in seçilebilecek kartı kalmadı.`;
+          body = cancelBtn;
+          break;
+        }
         const isValuable = cid === "iptal-red" || cid === "iptal-x" || cid === "kendi-suikast" || cid === "tepki-yasak-ferman";
         title = "Mergen'in Oku";
         text = `${players[modal.target].name}'in seçilen kartı: “${card.name}”`;
@@ -8504,18 +8594,24 @@ export function GameBoard() {
         break;
       }
 
-      case "tahtKavgasiTarget":
+      case "tahtKavgasiTarget": {
+        const tahtCities = getRivalCities(turn, owners).filter((id) => owners[id].taht);
         title = "Taht Kavgası";
         text = "Tahtına el atılacak rakip şehrini seç.";
         body = (
           <>
-            <div className="city-list">
-              {getRivalCities(turn, owners).filter((id) => owners[id].taht).map((id) => cityBtn(id, () => confirmTahtKavgasiTarget(id, modal.idx)))}
-            </div>
+            {tahtCities.length > 0 ? (
+              <div className="city-list">
+                {tahtCities.map((id) => cityBtn(id, () => confirmTahtKavgasiTarget(id, modal.idx)))}
+              </div>
+            ) : (
+              <p className="text-xs text-amber-200/80">Taht kurulmuş rakip şehri yok.</p>
+            )}
             {cancelBtn}
           </>
         );
         break;
+      }
 
       case "tahtKavgasiPay": {
         const canAfford = players[modal.owner].soldiers >= modal.amount;
@@ -8664,25 +8760,29 @@ export function GameBoard() {
 
         body = (
           <>
-            <div className="city-list">
-              {targets.map((id) =>
-                cityBtn(
-                  id,
-                  () =>
-                    startAkinFromTarget(
-                      actor,
-                      id,
-                      modal.mode,
-                      modal.cardIdx,
-                      modal.cardId,
-                      modal.subedeyFirstLost,
-                    ),
-                  false,
-                  false,
-                  `${squareDistance(players[actor].position, id)} kr`,
-                ),
-              )}
-            </div>
+            {targets.length > 0 ? (
+              <div className="city-list">
+                {targets.map((id) =>
+                  cityBtn(
+                    id,
+                    () =>
+                      startAkinFromTarget(
+                        actor,
+                        id,
+                        modal.mode,
+                        modal.cardIdx,
+                        modal.cardId,
+                        modal.subedeyFirstLost,
+                      ),
+                    false,
+                    false,
+                    `${squareDistance(players[actor].position, id)} kr`,
+                  ),
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-amber-200/80">Bu koşula uygun hedef rakip şehri yok.</p>
+            )}
             {modal.mode === "board" && passBtn(`${active.name} Akın'ı pas geçti.`)}
             {(modal.mode === "card" ||
               modal.mode === "nearest" ||
@@ -8779,13 +8879,13 @@ export function GameBoard() {
             </>
           );
         } else {
+          const secondCands = players.filter((p) => p.id !== turn && p.id !== modal.p1 && activeSeats[p.id] !== false);
           text = `${players[modal.p1].name} (${players[modal.p1].soldiers}A) ile askeri takas edilecek 2. oyuncuyu seç:`;
           body = (
             <>
-              <div className="flex flex-wrap justify-center gap-2">
-                {players
-                  .filter((p) => p.id !== turn && p.id !== modal.p1 && activeSeats[p.id] !== false)
-                  .map((p) =>
+              {secondCands.length > 0 ? (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {secondCands.map((p) =>
                     playerBtn(
                       p.id,
                       () => {
@@ -8803,7 +8903,10 @@ export function GameBoard() {
                       `${p.soldiers}A`,
                     ),
                   )}
-              </div>
+                </div>
+              ) : (
+                <p className="text-xs text-amber-200/80">Takas için en az 2 aktif rakip gerekli.</p>
+              )}
               {cancelBtn}
             </>
           );
@@ -8900,7 +9003,12 @@ export function GameBoard() {
     }
 
     return (
-      <div className="modal-panel" role="dialog" aria-modal="true" aria-label={title}>
+      <div
+        className={`modal-panel ${modal.kind === "goc" ? "modal-panel-board-pick" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
         <div className="flex flex-wrap items-center justify-center gap-2">
           <h2 className="font-display text-xl tracking-widest text-gold">{title}</h2>
           {displayedAkinTimer !== null && (
