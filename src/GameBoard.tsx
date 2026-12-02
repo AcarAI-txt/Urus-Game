@@ -120,7 +120,13 @@ import {
   type StagedCardEntry,
   type WendigoModal,
 } from "./gameTypes";
-import { playDiceRoll, playStep } from "./sound";
+import {
+  playDiceRoll,
+  playStep,
+  startLobbyMusic,
+  stopLobbyMusic,
+  unlockAndStartMusicIfWanted,
+} from "./sound";
 
 const STEP_MS = 280;
 const ROLL_MS = 1300;
@@ -8347,6 +8353,8 @@ export function GameBoard() {
   const canHolyTradeNow = handPlayable && humanTurn && normalCitiesOwned.length >= 3 && emptyHolyCities.length > 0;
   const dockPlayer = isMultiplayer ? players[mpSeat] : humanHandIds.length === 1 ? players[humanHandIds[0]] : active;
   const isTurnTimerPaused =
+    showHome ||
+    lobbyOpen ||
     winner !== null ||
     Boolean(aiPlayers[turn]) ||
     phase === "rolling" ||
@@ -9009,9 +9017,25 @@ export function GameBoard() {
     };
   }, []);
 
+  // Lobi (ana ekran) acikken telifsiz savas muzigi cal ve ilk dokunusta tarayici ses kilidini ac
+  useEffect(() => {
+    if (showHome) {
+      startLobbyMusic();
+    } else {
+      stopLobbyMusic();
+    }
+    const unlock = () => unlockAndStartMusicIfWanted();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, [showHome]);
+
   // Cok oyunculuda aktif oyuncu 2 dakika hamle yapmazsa gecici olarak YZ devralir
   useEffect(() => {
-    if (mpRole !== "host" || winner !== null || phase === "rolling" || phase === "moving" || dRolling) return;
+    if (showHome || lobbyOpen || mpRole !== "host" || winner !== null || phase === "rolling" || phase === "moving" || dRolling) return;
     let waitSeat: number | null = null;
     if (!modal) {
       if (!aiPlayers[turn] && activeSeats[turn] !== false) waitSeat = turn;
@@ -9031,29 +9055,29 @@ export function GameBoard() {
     }, 120000);
 
     return () => clearTimeout(timer);
-  }, [mpRole, winner, phase, dRolling, turn, modal, players, aiPlayers, activeSeats, lastRollSum, log.length]);
+  }, [showHome, lobbyOpen, mpRole, winner, phase, dRolling, turn, modal, players, aiPlayers, activeSeats, lastRollSum, log.length]);
 
   // 45 saniyelik akıllı tur süresi: savaş, kart, zar ve kombo anlarında durur; sadece boşta beklenirken azalır
   useEffect(() => {
-    if (mpRole === "guest") return;
+    if (showHome || lobbyOpen || mpRole === "guest") return;
     if (wasTimerPausedRef.current && !isTurnTimerPaused && (phase === "roll" || phase === "end") && winner === null) {
       // Hamle / savaş / kombo az önce bittiyse süre tekrar 45 saniyeye tazelenir
       setTurnSeconds(TURN_TIME_SECONDS);
     }
     wasTimerPausedRef.current = isTurnTimerPaused;
-  }, [mpRole, isTurnTimerPaused, phase, winner]);
+  }, [showHome, lobbyOpen, mpRole, isTurnTimerPaused, phase, winner]);
 
   useEffect(() => {
-    if (mpRole === "guest" || isTurnTimerPaused) return;
+    if (showHome || lobbyOpen || mpRole === "guest" || isTurnTimerPaused) return;
     if (phase !== "roll" && phase !== "end") return;
     const iv = window.setInterval(() => {
       setTurnSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(iv);
-  }, [mpRole, isTurnTimerPaused, phase, turn]);
+  }, [showHome, lobbyOpen, mpRole, isTurnTimerPaused, phase, turn]);
 
   useEffect(() => {
-    if (mpRole === "guest" || isTurnTimerPaused || turnSeconds > 0) return;
+    if (showHome || lobbyOpen || mpRole === "guest" || isTurnTimerPaused || turnSeconds > 0) return;
     if (phase === "roll") {
       addLog(`⏱️ ${playersRef.current[turn].name} 45 sn hamle yapmadı — zar otomatik atıldı!`);
       roll();
@@ -9061,9 +9085,10 @@ export function GameBoard() {
       addLog(`⏱️ ${playersRef.current[turn].name} tur süresi doldu — sıra geçiyor.`);
       endTurn();
     }
-  }, [mpRole, isTurnTimerPaused, turnSeconds, phase, turn]);
+  }, [showHome, lobbyOpen, mpRole, isTurnTimerPaused, turnSeconds, phase, turn]);
 
   useEffect(() => {
+    if (showHome || lobbyOpen) return;
     if (mpRole === "guest") return;
     if (winner !== null) return;
     if (phase === "rolling" || phase === "moving" || dRolling) return;
@@ -10301,7 +10326,7 @@ export function GameBoard() {
     }, aiDelayMs);
 
     return () => clearTimeout(timer);
-  }, [phase, turn, modal, winner, dRolling, players, owners, holy, aiPlayers, boughtCardThisTurn, lastRollSum, bankPool, cardHold, duelUnlockAt]);
+  }, [showHome, lobbyOpen, phase, turn, modal, winner, dRolling, players, owners, holy, aiPlayers, boughtCardThisTurn, lastRollSum, bankPool, cardHold, duelUnlockAt]);
 
   return (
     <div className="app-shell relative flex items-stretch justify-between gap-2 lg:gap-3 overflow-hidden p-1.5 lg:p-2.5 obsidian-bg">

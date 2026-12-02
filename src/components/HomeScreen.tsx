@@ -21,10 +21,13 @@ import {
   Sparkles,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
   X,
   Zap,
 } from "lucide-react";
 import { pickRandomKhanName, validatePlayerName } from "../nameFilter";
+import { getAudioPrefs, setAudioMuted, setMusicVolume, setSfxVolume, type AudioPrefs } from "../sound";
 import type { GameMode, PublicLobbySummary, RoomInfo } from "../multiplayer";
 
 export type HomeTab = "lobbies" | "ranked" | "ai" | "shop";
@@ -148,6 +151,8 @@ export function HomeScreen({
   const [joinCode, setJoinCode] = useState("");
   const [copied, setCopied] = useState(false);
   const [showServerCfg, setShowServerCfg] = useState(false);
+  const [showAudioCfg, setShowAudioCfg] = useState(false);
+  const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() => getAudioPrefs());
   const [infoPopup, setInfoPopup] = useState<"leaderboard" | "howto" | "rules" | null>(null);
 
   const stats = readLocalStats();
@@ -297,6 +302,21 @@ export function HomeScreen({
 
               <button
                 type="button"
+                onClick={() => setShowAudioCfg((v) => !v)}
+                className={`flex items-center gap-1.5 rounded px-2.5 py-2 text-xs font-cinzel font-semibold transition gilded-border ${
+                  audioPrefs.muted
+                    ? "bg-red-950/50 text-red-200 border-red-700/50"
+                    : "bg-stone-900/90 text-amber-200 hover:bg-stone-800 hover:text-amber-100"
+                }`}
+                title="Müzik ve Efekt Ses Ayarları"
+                aria-label="Ses Ayarları"
+              >
+                {audioPrefs.muted ? <VolumeX className="h-4 w-4 text-rose-300" /> : <Volume2 className="h-4 w-4 text-tengri-gold" />}
+                <span className="hidden sm:inline">{audioPrefs.muted ? "SESSİZ" : `SES %${Math.round(audioPrefs.musicVolume * 100)}`}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setShowServerCfg((v) => !v)}
                 className="rounded bg-stone-900/90 p-2 text-amber-200/80 transition hover:bg-stone-800 hover:text-amber-100 gilded-border"
                 title="Sunucu / Ayarlar"
@@ -316,6 +336,59 @@ export function HomeScreen({
               )}
             </div>
           </header>
+
+          {/* Ses ve Müzik Ayar Çubuğu */}
+          {showAudioCfg && (
+            <div className="rounded-lg bg-stone-950/90 p-3.5 text-xs gilded-border">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-cinzel font-semibold tracking-wider text-amber-300">
+                  {audioPrefs.muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />} LOBİ SAVAŞ MÜZİĞİ &amp; SES AYARLARI
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAudioPrefs(setAudioMuted(!audioPrefs.muted))}
+                  className={`rounded border px-3 py-1 font-cinzel text-[11px] font-bold transition ${
+                    audioPrefs.muted
+                      ? "border-emerald-500/50 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/60"
+                      : "border-red-600/50 bg-red-950/50 text-red-200 hover:bg-red-900/60"
+                  }`}
+                >
+                  {audioPrefs.muted ? "SESİ AÇ" : "TÜMÜNÜ SESSİZE AL"}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1.5 rounded border border-amber-900/35 bg-stone-900/70 px-3 py-2">
+                  <div className="flex items-center justify-between font-cinzel text-[11px] text-amber-200">
+                    <span>🥁 Savaş Müziği (Telifsiz)</span>
+                    <span className="font-bold text-amber-300">%{Math.round(audioPrefs.musicVolume * 100)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(audioPrefs.musicVolume * 100)}
+                    onChange={(e) => setAudioPrefs(setMusicVolume(Number(e.target.value) / 100))}
+                    className="h-1.5 w-full cursor-pointer accent-amber-400"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5 rounded border border-amber-900/35 bg-stone-900/70 px-3 py-2">
+                  <div className="flex items-center justify-between font-cinzel text-[11px] text-amber-200">
+                    <span>🎲 Zar &amp; Hamle Efektleri</span>
+                    <span className="font-bold text-amber-300">%{Math.round(audioPrefs.sfxVolume * 100)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(audioPrefs.sfxVolume * 100)}
+                    onChange={(e) => setAudioPrefs(setSfxVolume(Number(e.target.value) / 100))}
+                    className="h-1.5 w-full cursor-pointer accent-amber-400"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
 
           {/* Sunucu Adresi Ayar Çubuğu */}
           {showServerCfg && (
