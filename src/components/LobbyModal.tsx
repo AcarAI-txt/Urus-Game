@@ -213,7 +213,7 @@ export function LobbyModal({
         {!room && tab === "ai" && (
           <div className="flex flex-col gap-3 rounded-lg border border-amber-500/25 bg-black/35 p-3">
             <p className="text-xs leading-relaxed text-parchment/90">
-              {AI_ROSTER.length} farklı yapay zeka komutanından (Çok Saldırgan, Makyevelist, Oyun Uzatıcı, İflas Avcısı, Acemi, Tekde Bitirici, Üstün Stratejist, Savunma Hakimi) rastgele <strong className="text-gold">3 Yapay Zeka Kağanına</strong> karşı sefere çık.
+              {AI_ROSTER.length} Türk liderinden rastgele <strong className="text-gold">3 gizemli Yapay Zeka Kağanına</strong> karşı hemen sefere çıkarsın — her birinin stratejisi oyun içinde açığa çıkar.
             </p>
             <button
               type="button"
@@ -463,7 +463,12 @@ export function LobbyModal({
                         {isMe && <span className="font-semibold text-emerald-300">SEN</span>}
                         {isRoomHost && <span className="text-gold">· Oda Kurucusu</span>}
                         {s.occupied && s.online === false && <span className="text-amber-300">· Bağlanıyor (2 dk)</span>}
-                        {willBeAi && <span className="text-sky-300">{s.aiBadge ?? "Otomatik YZ"}</span>}
+                        {willBeAi && (
+                          <span className="inline-flex items-center gap-1 text-stone-200">
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.aiDotColor ?? "#06b6d4" }} />
+                            Tengrî YZ
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

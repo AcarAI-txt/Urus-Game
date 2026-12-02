@@ -251,6 +251,9 @@ export function GameBoard() {
   const [phase, setPhase] = useState<Phase>("roll");
   const [modal, setModal] = useState<Modal | null>(null);
   const [winner, setWinner] = useState<number | null>(null);
+  const winnerRef = useRef<number | null>(winner);
+  winnerRef.current = winner;
+  const [stayAsEliminatedViewer, setStayAsEliminatedViewer] = useState(false);
   const [dice, setDice] = useState<[number, number]>([1, 1]);
   const [rots, setRots] = useState([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
   const [dRot, setDRot] = useState({ x: 0, y: 0 });
@@ -587,10 +590,42 @@ export function GameBoard() {
 
   const active = players[turn];
 
+  function eliminateBankruptPlayer(pi: number) {
+    const targetP = playersRef.current[pi];
+    if (!targetP || targetP.soldiers > 0 || activeSeatsRef.current[pi] === false || winnerRef.current !== null) return;
+    targetP.hand.forEach((cid) => sendToGrave(cid));
+    updateOwners((own) => {
+      const copy = { ...own };
+      for (const id of cityIds) {
+        if (copy[id].owner === pi) {
+          copy[id] = { ...copy[id], owner: null, taht: false, kale: false, kaleBonus: 2 };
+        }
+      }
+      return copy;
+    });
+    updatePlayers((ps) =>
+      ps.map((p, i) => (i === pi ? { ...p, soldiers: 0, hand: [], position: -1, debts: [] } : p)),
+    );
+    const nextSeats = { ...activeSeatsRef.current, [pi]: false };
+    activeSeatsRef.current = nextSeats;
+    setActiveSeats(nextSeats);
+    addLog(`💀 ${targetP.name} ordusu sıfırlandığı için seferden elendi!`);
+
+    const survivors = playersRef.current.filter((p) => nextSeats[p.id] !== false);
+    if (survivors.length === 1) {
+      declareWinner(survivors[0].id);
+      return;
+    }
+    if (turnRef.current === pi && winnerRef.current === null) {
+      setModal(null);
+      advanceTurnFrom(pi);
+    }
+  }
+
   // ---------- İflas & Sıfır Asker Koruması (Asena, Umay Ana, Çöl Kaplanı) ----------
   function checkZeroSoldierRescue(pi: number) {
     const p = playersRef.current[pi];
-    if (!p || p.soldiers > 0) return;
+    if (!p || p.soldiers > 0 || activeSeatsRef.current[pi] === false) return;
 
     if (p.hand.includes("yeni-asena")) {
       const idx = p.hand.indexOf("yeni-asena");
@@ -672,16 +707,18 @@ export function GameBoard() {
                 },
                 () => {
                   setModal(null);
-                  setPhase(afterRef.current);
+                  eliminateBankruptPlayer(pi);
                 },
               );
               return;
             }
           }
-          setPhase(afterRef.current);
+          eliminateBankruptPlayer(pi);
         },
       );
+      return;
     }
+    eliminateBankruptPlayer(pi);
   }
 
   /** Asker kaybında Bjorn Ironside koruması (%50) uygular. */
@@ -4859,6 +4896,7 @@ export function GameBoard() {
           updatePlayers((ps) => ps.map((p, i) => (i === cfg.atk ? { ...p, soldiers: p.soldiers - paid } : p)));
           addLog(`${playersRef.current[cfg.atk].name} başarısız akın için bankaya ${paid} Asker ödedi.`);
           checkZeroSoldierRescue(cfg.atk);
+          if (winnerRef.current !== null || activeSeatsRef.current[cfg.atk] === false) return;
           finishAfterPenalty();
         } else {
           chargeWithSahteFerman(cfg.atk, cfg.def, penaltyTotal, "Akın cezası", finishAfterPenalty);
@@ -5071,6 +5109,20 @@ export function GameBoard() {
         }),
       );
 
+      if (playersRef.current[next].soldiers <= 0) {
+        checkZeroSoldierRescue(next);
+        if (winnerRef.current !== null) return;
+        if (activeSeatsRef.current[next] === false) {
+          const prev = next;
+          next = (next + 1) % playersRef.current.length;
+          if (next <= prev) nextRound += 1;
+          if (korKinRef.current && next === korKinRef.current.caster) {
+            setKorKinState(null);
+          }
+          continue;
+        }
+      }
+
       if (playersRef.current[next].skipTurns > 0) {
         const skippedName = playersRef.current[next].name;
         updatePlayers((ps) => ps.map((p, i) => (i === next ? { ...p, skipTurns: p.skipTurns - 1 } : p)));
@@ -5207,6 +5259,7 @@ export function GameBoard() {
     setPhase("roll");
     setModal(null);
     setWinner(null);
+    setStayAsEliminatedViewer(false);
     setDRolling(false);
     setHop(0);
     setTurnSeconds(TURN_TIME_SECONDS);
@@ -8855,6 +8908,10 @@ export function GameBoard() {
 
   const isMultiplayer = mpRole !== "solo";
   const isSpectator = mpRole === "spectator";
+  const myOwnSeatId = isMultiplayer ? mpSeat : (!aiPlayers[3] || activeSeats[3] === false ? 3 : -1);
+  const amEliminated =
+    myOwnSeatId >= 0 && activeSeats[myOwnSeatId] === false && winner === null && !showHome && !lobbyOpen;
+  const isViewerOnly = isSpectator || amEliminated;
   const humanHandIds = players.filter((p) => activeSeats[p.id] !== false && !aiPlayers[p.id]).map((p) => p.id);
   const safeSoloHumanId = humanHandIds.length >= 1 ? (humanHandIds.includes(turn) ? turn : humanHandIds[0]) : null;
   const mySeat = isMultiplayer ? mpSeat : (safeSoloHumanId ?? 3);
@@ -8862,14 +8919,14 @@ export function GameBoard() {
   const emptyHolyCities = holy.filter((id) => !owners[id].destroyed && owners[id].owner === null);
   const canBuyCardNow =
     handPlayable && !boughtCardThisTurn && active.soldiers >= 100 && (deckSize > 0 || grave.length > 0);
-  const humanTurn = isSpectator ? false : isMultiplayer ? turn === mpSeat && !aiPlayers[turn] : !aiPlayers[turn];
+  const humanTurn = isViewerOnly ? false : isMultiplayer ? turn === mpSeat && !aiPlayers[turn] : !aiPlayers[turn];
   const canHolyTradeNow = handPlayable && humanTurn && normalCitiesOwned.length >= 3 && emptyHolyCities.length > 0;
   const dockPlayer = isMultiplayer
     ? (players[mpSeat] ?? players[0])
     : safeSoloHumanId !== null
       ? players[safeSoloHumanId]
       : players[0];
-  const hideDockHand = isSpectator || (isMultiplayer ? Boolean(aiPlayers[mpSeat]) : safeSoloHumanId === null);
+  const hideDockHand = isViewerOnly || (isMultiplayer ? Boolean(aiPlayers[mpSeat]) : safeSoloHumanId === null);
   const isTurnTimerPaused =
     showHome ||
     lobbyOpen ||
@@ -9445,7 +9502,7 @@ export function GameBoard() {
       },
       activeMap: { 0: true, 1: true, 2: true, 3: true, 4: false },
       aiMap: { ...DEFAULT_AI_PLAYERS },
-      initialLog: `🤖 Yapay Zeka Seferi: ${playerName} vs ${ai0.name} (${ai0.badge}), ${ai1.name} (${ai1.badge}), ${ai2.name} (${ai2.badge})!`,
+      initialLog: `🤖 Yapay Zeka Seferi: ${playerName} vs ${ai0.name}, ${ai1.name}, ${ai2.name}!`,
     });
   }
 
@@ -11262,15 +11319,19 @@ export function GameBoard() {
 
       {/* Sol Alan: Mobilde Üst Kompakt HUD + Kare Tahta + Altta El Destesi (Yatay modda yan yana) */}
       <div className="mobile-landscape-shell relative z-[2] flex min-w-0 flex-1 flex-col items-center justify-between gap-1">
-        {isSpectator && (
+        {(isSpectator || (amEliminated && stayAsEliminatedViewer)) && (
           <div className="z-40 flex w-full max-w-[600px] items-center justify-between gap-2 rounded-md border border-sky-400/70 bg-sky-950/90 px-3 py-1.5 text-[0.7rem] text-sky-100 shadow lg:hidden">
-            <span>👁️ Canlı Maç İzleniyor ({roomInfo?.code ?? "Oda"}) — Sadece İzleme Modu</span>
+            <span>
+              {amEliminated
+                ? "💀 Ordun tükendi — Maçı İzliyorsun"
+                : `👁️ Canlı Maç İzleniyor (${roomInfo?.code ?? "Oda"}) — Sadece İzleme Modu`}
+            </span>
             <button
               type="button"
               onClick={handleReturnHome}
               className="rounded border border-rose-400/60 bg-rose-950/85 px-2.5 py-0.5 text-[0.65rem] font-bold text-rose-100 hover:bg-rose-900"
             >
-              İzlemeyi Bırak / Ana Menü
+              Çık / Ana Menü
             </button>
           </div>
         )}
@@ -12047,7 +12108,7 @@ export function GameBoard() {
                 player={dockPlayer}
                 handPlayable={dockHandPlayable}
                 isReactionWindow={isReactionWindow}
-                isSpectator={isSpectator}
+                isSpectator={isViewerOnly}
                 isHandHidden={hideDockHand}
                 onLeaveSpectate={handleReturnHome}
                 canPlay={canPlay}
@@ -12157,6 +12218,33 @@ export function GameBoard() {
 
       {previewCardId && (
         <CardPreviewModal cardId={previewCardId} onClose={() => setPreviewCardId(null)} />
+      )}
+
+      {amEliminated && !stayAsEliminatedViewer && (
+        <div className="fixed inset-0 z-[65] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-label="Ordun Tükendi">
+          <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl border-2 border-rose-500/80 bg-gradient-to-b from-[#231010] to-[#0b0606] p-5 text-center shadow-[0_0_50px_rgba(0,0,0,0.95)]">
+            <h2 className="font-display text-2xl font-bold tracking-wider text-rose-300">ORDUN TÜKENDİ</h2>
+            <p className="text-xs leading-relaxed text-parchment/90">
+              Askerin sıfıra düştüğü için seferden elendin. Dilersen oyunu izlemeye devam edebilir ya da ana menüye dönebilirsin.
+            </p>
+            <div className="flex w-full flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setStayAsEliminatedViewer(true)}
+                className="btn-rune w-full py-2 text-xs font-bold"
+              >
+                👁️ Oyunu İzlemeye Devam Et
+              </button>
+              <button
+                type="button"
+                onClick={handleReturnHome}
+                className="btn-rune btn-blood w-full py-2 text-xs font-bold"
+              >
+                Oyundan Ayrıl (Ana Menü)
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {winner !== null && (

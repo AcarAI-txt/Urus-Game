@@ -24,7 +24,7 @@ export interface RoomSeatInfo {
   aiName?: string;
   aiAvatarId?: string;
   aiProfileId?: string;
-  aiBadge?: string;
+  aiDotColor?: string;
   occupied: boolean;
   online?: boolean;
 }

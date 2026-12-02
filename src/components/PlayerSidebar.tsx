@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { BookOpen, Castle, Coins, Flame, Mountain, Scroll, Shield, Skull, Snowflake, Star, Swords, Users, X } from "lucide-react";
-import { getAiProfile } from "../aiEngine";
+import { DOCTRINE_COLORS, getAiProfile } from "../aiEngine";
 import { getSeatAvatar } from "../avatarsData";
 import { boardData, cityIds, HOLY_WIN_GOAL, MAX_HAND, type CityState, type Player } from "../boardData";
 import { ALL_CARDS, cardById } from "../cardsData";
@@ -205,12 +205,19 @@ export function PlayerSidebar({
                     <WarriorPawn seat={p.id} color={p.color} name={p.name} size="badge" isMe={isMe} />
                     <span className="truncate font-display text-sm font-bold text-parchment">{p.name}</span>
                     {aiPlayers[p.id] ? (
-                      <span
-                        className="shrink-0 rounded border border-sky-400/45 bg-sky-950/75 px-1 py-0.5 text-[0.52rem] font-semibold text-sky-200"
-                        title={`Yapay Zeka · ${getAiProfile(p).title}: ${getAiProfile(p).description}`}
-                      >
-                        YZ·{getAiProfile(p).badge}
-                      </span>
+                      (() => {
+                        const prof = getAiProfile(p);
+                        const docClr = DOCTRINE_COLORS[prof.doctrine];
+                        return (
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded border px-1 py-0.5 text-[0.52rem] font-semibold ${docClr.colorClass}`}
+                            title={prof.title}
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: docClr.dotColor }} />
+                            YZ
+                          </span>
+                        );
+                      })()
                     ) : isMe && (isAiMode || isMultiplayer) ? (
                       <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-950/75 px-1 py-0.5 text-[0.52rem] font-semibold text-emerald-200">
                         SEN

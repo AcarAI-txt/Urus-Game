@@ -26,7 +26,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { AI_PROFILE_BY_ID, AI_ROSTER, DOCTRINE_LABELS, pickRandomAiProfiles, type AiDoctrine } from "../aiEngine";
+import { AI_PROFILE_BY_ID, AI_ROSTER, DOCTRINE_COLORS, pickRandomAiProfiles, type AiDoctrine } from "../aiEngine";
 import { getAvatarById, getSeatAvatar, TURKISH_AVATARS } from "../avatarsData";
 import { pickRandomKhanName, validatePlayerName } from "../nameFilter";
 import { getAudioPrefs, setAudioMuted, setMusicVolume, setSfxVolume, type AudioPrefs } from "../sound";
@@ -629,8 +629,12 @@ export function HomeScreen({
                           {isRoomHost && <span className="text-amber-300">· Oda Kurucusu</span>}
                           {s.occupied && s.online === false && <span className="text-amber-300">· Bağlanıyor (2 dk)</span>}
                           {willBeAi && (
-                            <span className="rounded border border-cyan-500/45 bg-cyan-950/60 px-1.5 py-0.2 text-[10px] font-semibold text-cyan-200">
-                              {s.aiBadge ?? "Otomatik YZ"}
+                            <span className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-stone-900/90 px-1.5 py-0.2 text-[10px] font-semibold text-stone-200">
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ background: s.aiDotColor ?? "#06b6d4" }}
+                              />
+                              Tengrî YZ
                             </span>
                           )}
                         </div>
@@ -1339,7 +1343,7 @@ export function HomeScreen({
                           YAPAY ZEKA KURULTAYI (1v3 · {AI_ROSTER.length} ÖZGÜN KAĞAN)
                         </h2>
                         <p className="text-xs text-stone-400">
-                          8 farklı yapay zeka doktrininden ({AI_ROSTER.length} Türk komutanı arasından) 3 rakip seç veya rastgele karıştır.
+                          {AI_ROSTER.length} Türk komutanından 3 gizemli rakip seç veya rastgele karıştır — her rengin stratejisi sürprizdir!
                         </p>
                       </div>
                     </div>
@@ -1357,25 +1361,27 @@ export function HomeScreen({
                     {selectedAiIds.map((aiId, slotIdx) => {
                       const prof = AI_PROFILE_BY_ID[aiId] ?? AI_ROSTER[slotIdx];
                       const av = getAvatarById(prof.avatarId);
-                      const docMeta = DOCTRINE_LABELS[prof.doctrine];
+                      const docClr = DOCTRINE_COLORS[prof.doctrine];
                       return (
                         <div key={`${prof.id}-${slotIdx}`} className="flex items-center gap-3 rounded-lg border border-amber-500/45 bg-stone-900/85 p-2.5">
                           <img src={av.img} alt={prof.name} className="h-12 w-12 shrink-0 rounded border border-amber-400/70 object-cover object-top" />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
                               <span className="truncate font-cinzel text-xs font-bold text-amber-100">{prof.name}</span>
-                              <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold ${docMeta.colorClass}`}>
-                                {prof.badge}
+                              <span className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-bold ${docClr.colorClass}`}>
+                                <span className="h-1.5 w-1.5 rounded-full" style={{ background: docClr.dotColor }} />
+                                {docClr.colorName}
                               </span>
                             </div>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] text-stone-300">{prof.description}</p>
+                            <p className="mt-0.5 truncate text-[11px] text-amber-300/85">{prof.title}</p>
+                            <p className="text-[10px] text-stone-400">Gizli YZ Mizaç · Oyun İçi Keşfedilir</p>
                           </div>
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Doktrin Filtreleri */}
+                  {/* Renk Mühürü Filtreleri (Strateji Metni Gizli) */}
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
@@ -1388,18 +1394,19 @@ export function HomeScreen({
                     >
                       Tümü ({AI_ROSTER.length})
                     </button>
-                    {(Object.keys(DOCTRINE_LABELS) as AiDoctrine[]).map((doc) => (
+                    {(Object.keys(DOCTRINE_COLORS) as AiDoctrine[]).map((doc) => (
                       <button
                         key={doc}
                         type="button"
                         onClick={() => setAiDoctrineFilter(doc)}
-                        className={`rounded border px-2 py-1 font-cinzel text-[10px] font-bold transition ${
+                        className={`inline-flex items-center gap-1 rounded border px-2 py-1 font-cinzel text-[10px] font-bold transition ${
                           aiDoctrineFilter === doc
                             ? "border-amber-400 bg-amber-950/75 text-amber-200"
                             : "border-stone-700 bg-stone-900/80 text-stone-400 hover:text-stone-200"
                         }`}
                       >
-                        {DOCTRINE_LABELS[doc].label}
+                        <span className="h-2 w-2 rounded-full" style={{ background: DOCTRINE_COLORS[doc].dotColor }} />
+                        {DOCTRINE_COLORS[doc].colorName}
                       </button>
                     ))}
                   </div>
@@ -1409,7 +1416,7 @@ export function HomeScreen({
                     {AI_ROSTER.filter((p) => aiDoctrineFilter === "all" || p.doctrine === aiDoctrineFilter).map((prof) => {
                       const av = getAvatarById(prof.avatarId);
                       const isPicked = selectedAiIds.includes(prof.id);
-                      const docMeta = DOCTRINE_LABELS[prof.doctrine];
+                      const docClr = DOCTRINE_COLORS[prof.doctrine];
                       return (
                         <button
                           key={prof.id}
@@ -1427,10 +1434,11 @@ export function HomeScreen({
                               <span className="truncate font-cinzel text-[11px] font-bold text-amber-100">{prof.name}</span>
                               {isPicked && <Check className="h-3.5 w-3.5 shrink-0 text-amber-300" />}
                             </div>
-                            <span className={`inline-block rounded border px-1 py-0.5 text-[9px] font-semibold ${docMeta.colorClass}`}>
-                              {prof.badge}
+                            <span className={`inline-flex items-center gap-1 rounded border px-1 py-0.5 text-[9px] font-semibold ${docClr.colorClass}`}>
+                              <span className="h-1.5 w-1.5 rounded-full" style={{ background: docClr.dotColor }} />
+                              {docClr.colorName}
                             </span>
-                            <p className="mt-0.5 line-clamp-1 text-[10px] text-stone-400">{prof.description}</p>
+                            <p className="mt-0.5 truncate text-[10px] text-stone-400">{prof.title}</p>
                           </div>
                         </button>
                       );

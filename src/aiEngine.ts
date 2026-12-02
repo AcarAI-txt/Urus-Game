@@ -37,16 +37,19 @@ export interface AiProfile {
   prefersCards: boolean;
 }
 
-export const DOCTRINE_LABELS: Record<AiDoctrine, { label: string; colorClass: string }> = {
-  ultra_aggressive: { label: "Çok Saldırgan", colorClass: "border-rose-500/60 bg-rose-950/60 text-rose-200" },
-  machiavellian: { label: "Makyevelist", colorClass: "border-purple-500/60 bg-purple-950/60 text-purple-200" },
-  staller: { label: "Oyun Uzatıcı", colorClass: "border-amber-500/60 bg-amber-950/60 text-amber-200" },
-  bankruptor: { label: "İflas Avcısı", colorClass: "border-orange-500/60 bg-orange-950/60 text-orange-200" },
-  clueless: { label: "Acemi", colorClass: "border-stone-500/60 bg-stone-900/80 text-stone-300" },
-  otk_hoarder: { label: "Tekde Bitirici", colorClass: "border-red-500/60 bg-red-950/60 text-red-200" },
-  master_strategist: { label: "Üstün Stratejist", colorClass: "border-cyan-500/60 bg-cyan-950/60 text-cyan-200" },
-  fortress_master: { label: "Savunma Hakimi", colorClass: "border-emerald-500/60 bg-emerald-950/60 text-emerald-200" },
+export const DOCTRINE_COLORS: Record<AiDoctrine, { colorName: string; dotColor: string; colorClass: string }> = {
+  ultra_aggressive: { colorName: "Kızıl", dotColor: "#ef4444", colorClass: "border-rose-500/70 bg-rose-950/65 text-rose-200" },
+  machiavellian: { colorName: "Mor", dotColor: "#a855f7", colorClass: "border-purple-500/70 bg-purple-950/65 text-purple-200" },
+  staller: { colorName: "Kehribar", dotColor: "#f59e0b", colorClass: "border-amber-500/70 bg-amber-950/65 text-amber-200" },
+  bankruptor: { colorName: "Turuncu", dotColor: "#f97316", colorClass: "border-orange-500/70 bg-orange-950/65 text-orange-200" },
+  clueless: { colorName: "Gri", dotColor: "#9ca3af", colorClass: "border-stone-500/70 bg-stone-800/80 text-stone-200" },
+  otk_hoarder: { colorName: "Yakut", dotColor: "#e11d48", colorClass: "border-red-500/70 bg-red-950/65 text-red-200" },
+  master_strategist: { colorName: "Camgöbeği", dotColor: "#06b6d4", colorClass: "border-cyan-500/70 bg-cyan-950/65 text-cyan-200" },
+  fortress_master: { colorName: "Zümrüt", dotColor: "#10b981", colorClass: "border-emerald-500/70 bg-emerald-950/65 text-emerald-200" },
 };
+
+// Geriye dönük uyumluluk için yalnızca renk adı ve stili döner (strateji metni gizlenir)
+export const DOCTRINE_LABELS = DOCTRINE_COLORS;
 
 export const DEFAULT_AI_PLAYERS: Record<number, boolean> = {
   0: true,
