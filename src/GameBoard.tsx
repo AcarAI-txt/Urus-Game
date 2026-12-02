@@ -5666,7 +5666,14 @@ export function GameBoard() {
       });
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Er Meydanı Tepkisi">
-          <h2 className="font-display text-lg tracking-widest text-gold">Er Meydanı Maaşı</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-lg tracking-widest text-gold">Er Meydanı Maaşı</h2>
+            {displayedAkinTimer !== null && (
+              <span className={`rounded border px-2 py-0.5 text-xs font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           <p className="text-xs text-parchment">
             {players[modal.earner].name} Er Meydanı'ndan +200 Asker maaşı almak üzere!
           </p>
@@ -6721,7 +6728,14 @@ export function GameBoard() {
       });
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Kutsal İttifak">
-          <h2 className="font-display text-lg tracking-widest text-gold">Kutsal İttifak · Haçlı Seferi</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-lg tracking-widest text-gold">Kutsal İttifak · Haçlı Seferi</h2>
+            {displayedAkinTimer !== null && (
+              <span className={`rounded border px-2 py-0.5 text-xs font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           <p className="text-xs text-parchment">
             {players[leader].name} {HOLY_WIN_GOAL - 1} Kutsal Şehre ulaştı (zafere 1 kaldı)! “Kutsal İttifak” ile +2 zarlı akın başlatmak isteyen var mı?
           </p>
@@ -8843,7 +8857,7 @@ export function GameBoard() {
       <div className="modal-panel" role="dialog" aria-modal="true" aria-label={title}>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <h2 className="font-display text-xl tracking-widest text-gold">{title}</h2>
-          {modal?.kind === "akinTarget" && displayedAkinTimer !== null && (
+          {displayedAkinTimer !== null && (
             <span
               className={`rounded border px-2 py-0.5 text-xs font-bold ${
                 displayedAkinTimer <= 3
@@ -9911,7 +9925,142 @@ export function GameBoard() {
       }
       addLog("⏱️ Kart ve devam süresi doldu — düello sonuçlandırılıyor.");
       finishDuel(m);
+      return;
     }
+
+    // Dondurma / suistimal önleme: Manipülatör, Tapu, Kurgan ve diğer karar modalları için 12 sn otomatik çözüm
+    if (m.kind === "kitlik") {
+      const owned = cityIds.filter((id) => ow[id].owner !== null);
+      const pick = owned.find((id) => ow[id].owner !== turnRef.current) ?? owned[0];
+      addLog("⏱️ 12 sn Kıtlık süresi doldu — hedef otomatik seçildi.");
+      if (pick !== undefined) famine(pick);
+      else closeAndEnd();
+      return;
+    }
+
+    if (m.kind === "handLimit") {
+      const curPl = playersRef.current[m.player];
+      if (curPl && curPl.hand.length > MAX_HAND) {
+        const dropIdx = pickAiDiscardIndex(m.player, curPl.hand, curPl);
+        const droppedCid = removeCardFromHand(m.player, dropIdx);
+        if (droppedCid) {
+          sendToGrave(droppedCid);
+          addLog(`⏱️ 12 sn doldu — ${curPl.name} el limitinden “${cardById(droppedCid)?.name ?? droppedCid}” kartını attı.`);
+        }
+      }
+      if ((playersRef.current[m.player]?.hand.length ?? 0) <= MAX_HAND) {
+        setModal(null);
+        setPhase(m.returnPhase);
+      }
+      return;
+    }
+
+    if (m.kind === "discardPick") {
+      const tPl = playersRef.current[m.targetPlayer];
+      if (tPl && tPl.hand.length > 0) {
+        const dropIdx = pickAiDiscardIndex(m.targetPlayer, tPl.hand, tPl);
+        const cid = removeCardFromHand(m.targetPlayer, dropIdx);
+        if (cid) {
+          sendToGrave(cid);
+          addLog(`⏱️ 12 sn doldu — ${tPl.name} “${cardById(cid)?.name ?? cid}” kartını Kurgan'a attı.`);
+        }
+      }
+      if (m.count > 1 && (playersRef.current[m.targetPlayer]?.hand.length ?? 0) > 0) {
+        setModal({ ...m, count: m.count - 1 });
+        return;
+      }
+      const c = discardContRef.current;
+      discardContRef.current = null;
+      if (c) c();
+      else closeAndEnd();
+      return;
+    }
+
+    if (m.kind === "sahteFermanReaction") {
+      addLog("⏱️ 12 sn Sahte Ferman süresi doldu.");
+      declineSahteFerman();
+      return;
+    }
+
+    if (m.kind === "optionalCardOffer") {
+      const cont = optionalOfferContRef.current;
+      optionalOfferContRef.current = null;
+      setModal(null);
+      addLog("⏱️ 12 sn kart tepki süresi doldu.");
+      if (cont) cont(false);
+      else closeAndEnd();
+      return;
+    }
+
+    if (m.kind === "kervanReaction") {
+      addLog("⏱️ 12 sn Er Meydanı maaş tepkisi doldu.");
+      resolveKervan(null);
+      return;
+    }
+
+    if (m.kind === "bayezidReaction") {
+      addLog("⏱️ 12 sn Yıldırım Bayezid tepkisi doldu.");
+      triggerBayezid(null);
+      return;
+    }
+
+    if (m.kind === "kutsalIttifakOffer") {
+      const cont = postDuelHookRef.current;
+      postDuelHookRef.current = null;
+      addLog("⏱️ 12 sn Kutsal İttifak süresi doldu.");
+      if (cont) cont();
+      else finishInterruptedAkin();
+      return;
+    }
+
+    if (m.kind === "oradaDurPick") {
+      addToBank(-250);
+      updatePlayers((ps) => ps.map((p, i) => (i === m.cfg.def ? { ...p, soldiers: p.soldiers + 250 } : p)));
+      updateOwners((own) => ({ ...own, [m.cfg.sq]: { ...own[m.cfg.sq], owner: null, taht: false, kale: false } }));
+      addLog(`⏱️ 12 sn Orada Dur süresi doldu — ${boardData[m.cfg.sq].name} bankaya satıldı.`);
+      finishInterruptedAkin();
+      return;
+    }
+
+    if (m.kind === "golgeOyunlariPick" || m.kind === "bayanayPick" || m.kind === "luraRedirectPick" || m.kind === "mergenPick" || m.kind === "kiralikOffer" || m.kind === "milisOffer" || m.kind === "hirtikOffer" || m.kind === "buminHibe" || m.kind === "rolloOffer" || m.kind === "sonSahneOffer" || m.kind === "ocuFearTest" || m.kind === "gulyabaniOffer" || m.kind === "yikilanKibirPick") {
+      addLog("⏱️ 12 sn karar süresi doldu — pas geçildi.");
+      if ("duel" in m && m.duel) {
+        setModal(m.duel);
+        return;
+      }
+      if (m.kind === "buminHibe") {
+        proceedAkinWithCancelCheck(m.cfg);
+        return;
+      }
+      if (m.kind === "hirtikOffer") {
+        proceedAkinWithCancelCheck(m.cfg);
+        return;
+      }
+      finishInterruptedAkin();
+      return;
+    }
+
+    if (m.kind === "wendigo") {
+      addLog("⏱️ 12 sn Wendigo karar süresi doldu.");
+      stepWendigo(m, "withdraw");
+      return;
+    }
+
+    if (m.kind === "tahtKavgasiPay") {
+      addLog("⏱️ 12 sn Taht Kavgası süresi doldu.");
+      resolveTahtKavgasi(m.sq, m.owner, false);
+      return;
+    }
+
+    if (m.kind === "ayazAtaPay") {
+      updatePlayers((ps) => ps.map((pl, i) => (i === m.player ? { ...pl, frozenByAyaz: false } : pl)));
+      addLog(`⏱️ 12 sn Ayaz Ata süresi doldu — ${ps[m.player].name} turunu kaybetti.`);
+      setModal(null);
+      advanceTurnFrom(m.player);
+      return;
+    }
+
+    closeAndEnd("⏱️ 12 sn bekleme süresi doldu — hamle pas geçildi.");
   };
 
   let akinStageKey: string | null = null;
@@ -9968,6 +10117,14 @@ export function GameBoard() {
         akinStageKey = `duelDone:${modal.cfg.atk}:${modal.cfg.def}:${modal.cfg.sq}:${modal.rolls.join(",")}:${duelUnlockAt}`;
         akinStageDuration = Math.max(4, remLockSec > 0 ? remLockSec + 3 : 7);
       }
+    } else if (
+      modal.kind !== "catalog" &&
+      modal.kind !== "graveyardView" &&
+      players.some((p) => !aiPlayers[p.id] && activeSeats[p.id] !== false && isSeatAllowedInModal(modal, turn, p.id))
+    ) {
+      // Manipülatör, Tapu, Kurgan ve diğer karar modalları için 12 saniyelik anti-dondurma zamanlayıcısı
+      akinStageKey = `modal12:${modal.kind}:${turn}:${grave.length}`;
+      akinStageDuration = 12;
     }
   }
 
