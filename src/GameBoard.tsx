@@ -253,6 +253,8 @@ export function GameBoard() {
   const [boughtCardThisTurn, setBoughtCardThisTurn] = useState(false);
   const [clashActive, setClashActive] = useState(false);
   const [stagedCards, setStagedCards] = useState<StagedCardEntry[]>([]);
+  const stagedCardsRef = useRef<StagedCardEntry[]>(stagedCards);
+  stagedCardsRef.current = stagedCards;
   const [cardHold, setCardHold] = useState(false);
   const [previewCardId, setPreviewCardId] = useState<string | null>(null);
   const [flashSq, setFlashSq] = useState<number | null>(null);
@@ -565,6 +567,14 @@ export function GameBoard() {
     const uid = ++stageUidRef.current;
     const cardDef = cardById(cardId);
     const curM = modalRef.current;
+    const isDefenseOrReaction =
+      role === "reaction" ||
+      curM?.kind === "akinCancelReaction" ||
+      curM?.kind === "akinLoseReaction" ||
+      curM?.kind === "spartacusReaction" ||
+      curM?.kind === "mudahaleSide" ||
+      Boolean(cardDef && (isAkinCancelCard(cardDef) || isMudahaleCard(cardDef) || cardDef.set === "Savunma" || cardDef.trigger === "rakip_hamlesi"));
+    const effectiveRole: "primary" | "reaction" = isDefenseOrReaction ? "reaction" : role;
     const warPinned =
       curM?.kind === "akinTarget" ||
       curM?.kind === "akinCancelReaction" ||
@@ -576,7 +586,7 @@ export function GameBoard() {
     setCardHold(true);
     later(() => setCardHold(false), 1600);
 
-    setStagedCards((prev) => [...prev, { uid, cardId, playerId, role, status: "entering", warPinned }]);
+    setStagedCards((prev) => [...prev, { uid, cardId, playerId, role: effectiveRole, status: "entering", warPinned }]);
     later(() => {
       setStagedCards((prev) => prev.map((c) => (c.uid === uid && c.status === "entering" ? { ...c, status: "active" } : c)));
     }, 260);
@@ -598,11 +608,18 @@ export function GameBoard() {
     }, 420);
   }
 
-  function flushStagedCardsToGrave() {
-    setStagedCards((prev) => prev.map((c) => ({ ...c, status: "toGrave" })));
-    later(() => {
-      setStagedCards((prev) => prev.filter((c) => c.status !== "toGrave"));
-    }, 420);
+  function flushStagedCardsToGrave(graceMs = 5500) {
+    const uidsToClear = stagedCardsRef.current.map((c) => c.uid);
+    if (uidsToClear.length === 0) return;
+    const clearSet = new Set(uidsToClear);
+    const runFlush = () => {
+      setStagedCards((prev) => prev.map((c) => (clearSet.has(c.uid) ? { ...c, status: "toGrave" } : c)));
+      later(() => {
+        setStagedCards((prev) => prev.filter((c) => !clearSet.has(c.uid) || c.status !== "toGrave"));
+      }, 420);
+    };
+    if (graceMs <= 0) runFlush();
+    else later(runFlush, graceMs);
   }
 
   function triggerInstantCard(pi: number, cid: string): boolean {
@@ -2143,7 +2160,7 @@ export function GameBoard() {
   }
 
   function declareWinner(w: number) {
-    flushStagedCardsToGrave();
+    flushStagedCardsToGrave(0);
     setModal(null);
     setWinner(w);
     setPhase("over");
@@ -5404,6 +5421,31 @@ export function GameBoard() {
           <p className="text-xs text-parchment">
             {players[cfg.atk].name}, {players[cfg.def].name}'in <span className="font-display">{boardData[cfg.sq].name}</span> şehrine saldırıyor!
           </p>
+          {stagedCards.length > 0 && (
+            <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-2 rounded border border-amber-500/25 bg-black/45 p-2">
+              {stagedCards.map((sc) => {
+                const scCard = cardById(sc.cardId);
+                if (!scCard) return null;
+                return (
+                  <button
+                    key={sc.uid}
+                    type="button"
+                    onClick={() => setPreviewCardId(sc.cardId)}
+                    className="transition-transform hover:scale-105"
+                    title="Detaylı incele"
+                  >
+                    <FaceUpCard
+                      card={scCard}
+                      variant="dock"
+                      glow={sc.role === "reaction" ? "crimson" : "gold"}
+                      ownerLabel={`${players[sc.playerId].name.split(" ")[0]}${sc.role === "reaction" ? " · Savunma" : " · Akın"}`}
+                      ownerColor={players[sc.playerId].color}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {aiPlayers[cfg.def] || (isMultiplayer && cfg.def !== mpSeat) ? (
             <p className="text-xs italic text-muted-foreground">⏳ Diğer oyuncular karar veriyor...</p>
           ) : (
@@ -5455,6 +5497,31 @@ export function GameBoard() {
           <p className="text-xs text-parchment">
             {boardData[cfg.sq].name} akını sonuçlanıyor...
           </p>
+          {stagedCards.length > 0 && (
+            <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-2 rounded border border-amber-500/25 bg-black/45 p-2">
+              {stagedCards.map((sc) => {
+                const scCard = cardById(sc.cardId);
+                if (!scCard) return null;
+                return (
+                  <button
+                    key={sc.uid}
+                    type="button"
+                    onClick={() => setPreviewCardId(sc.cardId)}
+                    className="transition-transform hover:scale-105"
+                    title="Detaylı incele"
+                  >
+                    <FaceUpCard
+                      card={scCard}
+                      variant="dock"
+                      glow={sc.role === "reaction" ? "crimson" : "gold"}
+                      ownerLabel={`${players[sc.playerId].name.split(" ")[0]}${sc.role === "reaction" ? " · Tepki" : ""}`}
+                      ownerColor={players[sc.playerId].color}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {aiPlayers[cfg.def] || (isMultiplayer && cfg.def !== mpSeat) ? (
             <p className="text-xs italic text-muted-foreground">⏳ Diğer oyuncular karar veriyor...</p>
           ) : (
@@ -6848,6 +6915,35 @@ export function GameBoard() {
             <WarClashEmblem />
             {column(def, "Savunan", [rolls[1], rolls[3]], cfg.defBonus, dTot, true)}
           </div>
+
+          {stagedCards.length > 0 && (
+            <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-1.5 rounded border border-amber-500/25 bg-black/45 px-2 py-1.5">
+              <span className="w-full text-center font-display text-[0.6rem] tracking-widest text-amber-300/85 uppercase">
+                Sahadaki Kartlar
+              </span>
+              {stagedCards.map((sc) => {
+                const scCard = cardById(sc.cardId);
+                if (!scCard) return null;
+                return (
+                  <button
+                    key={sc.uid}
+                    type="button"
+                    onClick={() => setPreviewCardId(sc.cardId)}
+                    className="transition-transform hover:scale-105"
+                    title={`${players[sc.playerId].name}: ${scCard.name} (${scCard.text})`}
+                  >
+                    <FaceUpCard
+                      card={scCard}
+                      variant="dock"
+                      glow={sc.role === "reaction" ? "crimson" : "gold"}
+                      ownerLabel={`${players[sc.playerId].name.split(" ")[0]}${sc.role === "reaction" ? " · Savunma" : ""}`}
+                      ownerColor={players[sc.playerId].color}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {cfg.openDefHand && (
             <div className="w-full max-w-md rounded border border-amber-500/20 bg-black/30 px-2 py-1 text-[0.65rem] text-amber-200">
@@ -10800,48 +10896,73 @@ export function GameBoard() {
           </div>
         </header>
 
-        {/* Mobilde Oynanan Kart Şeridi (Dokunarak Tam Boy İncele, Tahtayı Kapatmaz) */}
+        {/* Mobilde Oynanan Kart Sahnesi (Tahta üstünde tüm lobinin okuyabileceği görsel kart gösterimi) */}
         {stagedCards.length > 0 && (
-          <div className="flex w-full max-w-[600px] shrink-0 flex-wrap items-center justify-center gap-1 px-1 lg:hidden" aria-live="polite">
-            {stagedCards.map((sc) => {
-              const scCard = cardById(sc.cardId);
-              if (!scCard) return null;
-              return (
-                <button
-                  key={sc.uid}
-                  type="button"
-                  onClick={() => setPreviewCardId(sc.cardId)}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.58rem] font-display shadow ${
-                    sc.role === "reaction"
-                      ? "border-rose-400/75 bg-rose-950/85 text-rose-100"
-                      : "border-amber-400/75 bg-amber-950/85 text-amber-100"
-                  }`}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: players[sc.playerId].color }} />
-                  <span className="font-bold">{players[sc.playerId].name.split(" ")[0]}:</span>
-                  <span className="max-w-[115px] truncate">{scCard.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Masaüstü Sol Üst Boş Köşe: Oynanan Kart Sahnesi (Üzerine gelerek / tıklayarak okunabilir, zar alanını kapatmaz) */}
-        {stagedCards.length > 0 && (
-          <aside
-            className="pointer-events-auto hidden lg:flex absolute left-2 top-2 z-30 max-w-[270px] flex-col items-start gap-1.5 rounded-lg border border-amber-500/45 bg-black/80 p-2 shadow-[0_10px_30px_rgba(0,0,0,0.88)] backdrop-blur-sm"
-            aria-live="polite"
-            aria-label="Oynanan Kartlar"
-          >
-            <div className="font-display text-[0.6rem] tracking-[0.16em] text-gold uppercase">
-              Oynanan Kartlar · Oku / İncele
-            </div>
-            <div className="flex flex-wrap items-start gap-1.5">
+          modal ? (
+            <div className="flex w-full max-w-[600px] shrink-0 flex-wrap items-center justify-center gap-1 px-1 lg:hidden" aria-live="polite">
               {stagedCards.map((sc) => {
                 const scCard = cardById(sc.cardId);
                 if (!scCard) return null;
                 return (
-                  <div key={sc.uid} className="group relative">
+                  <button
+                    key={sc.uid}
+                    type="button"
+                    onClick={() => setPreviewCardId(sc.cardId)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.58rem] font-display shadow ${
+                      sc.role === "reaction"
+                        ? "border-rose-400/75 bg-rose-950/85 text-rose-100"
+                        : "border-amber-400/75 bg-amber-950/85 text-amber-100"
+                    }`}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: players[sc.playerId].color }} />
+                    <span className="font-bold">{players[sc.playerId].name.split(" ")[0]}:</span>
+                    <span className="max-w-[115px] truncate">{scCard.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex w-full max-w-[600px] shrink-0 items-center justify-center gap-2 overflow-x-auto rounded-lg border border-amber-500/45 bg-black/85 px-2.5 py-1.5 shadow-lg lg:hidden" aria-live="polite">
+              {stagedCards.map((sc) => {
+                const scCard = cardById(sc.cardId);
+                if (!scCard) return null;
+                return (
+                  <button
+                    key={sc.uid}
+                    type="button"
+                    onClick={() => setPreviewCardId(sc.cardId)}
+                    className="flex shrink-0 items-center gap-2 text-left"
+                  >
+                    <FaceUpCard
+                      card={scCard}
+                      variant="dock"
+                      glow={sc.role === "reaction" ? "crimson" : "gold"}
+                      ownerLabel={`${players[sc.playerId].name.split(" ")[0]}${sc.role === "reaction" ? " · Savunma" : ""}`}
+                      ownerColor={players[sc.playerId].color}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )
+        )}
+
+        {/* Masaüstü Sol Üst: Oynanan Kart Sahnesi (Savunma & Akın kartları tüm lobide net okunur) */}
+        {stagedCards.length > 0 && (
+          <aside
+            className="pointer-events-auto hidden lg:flex absolute left-2 top-2 z-40 max-w-[300px] flex-col items-start gap-1.5 rounded-lg border border-amber-500/55 bg-black/90 p-2.5 shadow-[0_12px_34px_rgba(0,0,0,0.92)] backdrop-blur-sm"
+            aria-live="polite"
+            aria-label="Oynanan Kartlar"
+          >
+            <div className="font-display text-[0.62rem] tracking-[0.16em] text-gold uppercase">
+              Oynanan Kartlar · Tıkla İncele
+            </div>
+            <div className="flex flex-wrap items-start gap-2">
+              {stagedCards.map((sc) => {
+                const scCard = cardById(sc.cardId);
+                if (!scCard) return null;
+                return (
+                  <div key={sc.uid} className="group relative flex flex-col items-center max-w-[115px]">
                     <button
                       type="button"
                       onClick={() => setPreviewCardId(sc.cardId)}
@@ -10854,16 +10975,19 @@ export function GameBoard() {
                         card={scCard}
                         variant="dock"
                         glow={sc.role === "reaction" ? "crimson" : "gold"}
-                        ownerLabel={`${players[sc.playerId].name.split(" ")[0]}${sc.role === "reaction" ? " · Tepki" : ""}`}
+                        ownerLabel={`${players[sc.playerId].name.split(" ")[0]}${sc.role === "reaction" ? " · Savunma/Tepki" : " · Oynadı"}`}
                         ownerColor={players[sc.playerId].color}
                       />
                     </button>
+                    <div className="mt-1 line-clamp-2 text-center text-[0.58rem] leading-tight text-parchment/90">
+                      {scCard.text}
+                    </div>
                     <div className="pointer-events-none absolute left-0 top-full z-50 mt-1.5 hidden group-hover:block">
                       <FaceUpCard
                         card={scCard}
                         variant="popover"
                         glow={sc.role === "reaction" ? "crimson" : "gold"}
-                        ownerLabel={`${players[sc.playerId].name}${sc.role === "reaction" ? " · Tepki!" : " · Oynadı"}`}
+                        ownerLabel={`${players[sc.playerId].name}${sc.role === "reaction" ? " · Savunma / Tepki!" : " · Oynadı"}`}
                         ownerColor={players[sc.playerId].color}
                       />
                     </div>
