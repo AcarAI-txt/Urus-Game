@@ -370,6 +370,8 @@ export interface AmbientLobbyEntry extends PublicLobbySummary {
   matchRound: number;
   balanceTheme: AmbientBalanceTheme;
   players: AmbientPlayerSlot[];
+  seed: number;
+  endsAt: number;
 }
 
 function mulberry32(seed: number) {
@@ -383,7 +385,13 @@ function mulberry32(seed: number) {
   };
 }
 
+export function createAmbientRng(seed: number): () => number {
+  return mulberry32(seed);
+}
+
 const BUCKET_MS = 15 * 60 * 1000;
+const ROOM_CYCLE_MS = 14 * 60 * 1000;
+const ROUND_STEP_MS = 28 * 1000;
 
 export function getAmbientBucket(now = Date.now()): number {
   return Math.floor(now / BUCKET_MS);
@@ -525,7 +533,7 @@ function randomCodeWithRng(rng: () => number): string {
 export function generateStableAmbientLobbies(now = Date.now()): AmbientLobbyEntry[] {
   const bucket = getAmbientBucket(now);
   const hour = new Date(now).getHours();
-  const rng = mulberry32(bucket * 2654435761);
+  const macroRng = mulberry32(bucket * 2654435761);
 
   const countTable = [8, 9, 7, 8, 10, 9, 7, 8, 6, 9, 8, 10];
   const totalCount = countTable[bucket % countTable.length];
@@ -533,11 +541,10 @@ export function generateStableAmbientLobbies(now = Date.now()): AmbientLobbyEntr
   const lockedCount = totalCount >= 9 ? 3 : 2;
   const lockedIndices = new Set<number>();
   while (lockedIndices.size < lockedCount) {
-    lockedIndices.add(Math.floor(rng() * totalCount));
+    lockedIndices.add(Math.floor(macroRng() * totalCount));
   }
 
   const presetCaps: Array<2 | 3 | 4 | 5> = [4, 4, 3, 2, 4, 5, 3, 4, 2, 4, 5];
-  const presetStages: AmbientStage[] = ["climax", "mid", "early", "late", "mid", "climax", "early", "late", "mid", "late"];
   const themes: AmbientBalanceTheme[] = ["aggressive_clash", "fortress_turtle", "chaos_schemers", "balanced_pro"];
 
   const usedTitles = new Set<string>();
@@ -545,21 +552,25 @@ export function generateStableAmbientLobbies(now = Date.now()): AmbientLobbyEntr
   const entries: AmbientLobbyEntry[] = [];
 
   for (let i = 0; i < totalCount; i++) {
-    const cap = presetCaps[(i + bucket) % presetCaps.length];
-    const stage = presetStages[(i + bucket * 3) % presetStages.length];
-    const balanceTheme = themes[Math.floor(rng() * themes.length)];
-    const matchRound =
-      stage === "early"
-        ? 3 + Math.floor(rng() * 3)
-        : stage === "mid"
-          ? 7 + Math.floor(rng() * 6)
-          : stage === "late"
-            ? 13 + Math.floor(rng() * 5)
-            : 18 + Math.floor(rng() * 6);
+    // Her koltuk slotu kendi senkronize 14 dakikalık maç ömrüne sahiptir (tüm kullanıcılar aynı odanın başlangıç/bitişini aynı anda görür)
+    const offset = i * 127_000;
+    const roomEpoch = Math.floor((now + offset) / ROOM_CYCLE_MS);
+    const elapsedMs = (now + offset) % ROOM_CYCLE_MS;
+    const endsAt = now + (ROOM_CYCLE_MS - elapsedMs);
+    const seed = ((roomEpoch * 2654435761) ^ ((i + 1) * 2246822519)) >>> 0;
+    const roomRng = mulberry32(seed);
 
-    const nicks = pickHumanMixNicks(cap, usedNames, rng);
-    const avatars = pickUniqueWithRng(TURKISH_AVATARS, cap, rng);
-    const profiles = pickProfilesByTheme(balanceTheme, cap, rng);
+    const progress = elapsedMs / ROOM_CYCLE_MS;
+    const stage: AmbientStage =
+      progress < 0.22 ? "early" : progress < 0.56 ? "mid" : progress < 0.84 ? "late" : "climax";
+    const matchRound = Math.max(2, 2 + Math.floor(elapsedMs / ROUND_STEP_MS));
+
+    const cap = presetCaps[(i + roomEpoch) % presetCaps.length];
+    const balanceTheme = themes[Math.floor(roomRng() * themes.length)];
+
+    const nicks = pickHumanMixNicks(cap, usedNames, roomRng);
+    const avatars = pickUniqueWithRng(TURKISH_AVATARS, cap, roomRng);
+    const profiles = pickProfilesByTheme(balanceTheme, cap, roomRng);
 
     const seatIndices =
       cap === 2 ? [0, 3] : cap === 3 ? [0, 1, 3] : cap === 4 ? [0, 1, 2, 3] : [0, 1, 2, 3, 4];
@@ -573,13 +584,13 @@ export function generateStableAmbientLobbies(now = Date.now()): AmbientLobbyEntr
 
     const hostName = players[0].name;
     const spectateLocked = lockedIndices.has(i);
-    const candidates = shuffleWithRng(getTimeAwareTitleCandidates(hostName, hour, cap, spectateLocked), rng);
+    const candidates = shuffleWithRng(getTimeAwareTitleCandidates(hostName, hour, cap, spectateLocked), roomRng);
     let pickedTitle = candidates.find((t) => !usedTitles.has(t.toLocaleLowerCase("tr-TR")));
     if (!pickedTitle) pickedTitle = `${hostName} Masası #${i + 1}`;
     usedTitles.add(pickedTitle.toLocaleLowerCase("tr-TR"));
 
     entries.push({
-      code: randomCodeWithRng(rng),
+      code: randomCodeWithRng(roomRng),
       title: pickedTitle,
       hostName,
       mode: "normal",
@@ -588,14 +599,16 @@ export function generateStableAmbientLobbies(now = Date.now()): AmbientLobbyEntr
       playerCount: cap,
       maxPlayers: cap,
       started: true,
-      spectatorCount: spectateLocked ? 0 : Math.floor(rng() * 4),
-      createdAt: bucket * BUCKET_MS - matchRound * 42_000,
+      spectatorCount: spectateLocked ? 0 : Math.floor(roomRng() * 4),
+      createdAt: now - elapsedMs,
       isAmbient: true,
       spectateLocked,
       stage,
       matchRound,
       balanceTheme,
       players,
+      seed,
+      endsAt,
     });
   }
 
@@ -618,31 +631,33 @@ export function applyAmbientMatchStageSnapshot(
   turn: number;
   logs: string[];
 } {
-  const rng = () => Math.random();
+  // Temel tahta/şehir sahipliği odaya özgü deterministik seed ile kurulur, pozisyon/asker/tur ilerlemesi matchRound ile senkronize olur
+  const baseRng = mulberry32((ambient.seed ^ 0xa53a9e17) >>> 0);
+  const tickRng = mulberry32((ambient.seed ^ ((ambient.matchRound + 1) * 0x9e3779b9)) >>> 0);
   const activeSeats = ambient.players.map((p) => p.seat);
   const holySet = new Set(holy);
-  const normalPool = shuffleWithRng(cityIds.filter((id) => !holySet.has(id)), rng);
-  const holyPool = shuffleWithRng([...holy], rng);
+  const normalPool = shuffleWithRng(cityIds.filter((id) => !holySet.has(id)), baseRng);
+  const holyPool = shuffleWithRng([...holy], baseRng);
 
   for (const seat of activeSeats) {
     const p = players[seat];
     if (!p) continue;
     const minHand = ambient.stage === "early" ? 2 : 3;
     const maxHand = ambient.stage === "early" ? 4 : MAX_HAND;
-    const handCount = Math.min(deck.length, minHand + Math.floor(Math.random() * (maxHand - minHand + 1)));
+    const handCount = Math.min(deck.length, minHand + Math.floor(baseRng() * (maxHand - minHand + 1)));
     for (let k = 0; k < handCount; k++) {
       const cid = deck.pop();
       if (cid) p.hand.push(cid);
     }
-    p.position = Math.floor(Math.random() * 36);
+    p.position = Math.floor(tickRng() * 36);
     if (ambient.stage === "early") {
-      p.soldiers = 1850 + Math.floor(Math.random() * 9) * 100;
+      p.soldiers = 1850 + Math.floor(tickRng() * 9) * 100;
     } else if (ambient.stage === "mid") {
-      p.soldiers = 1050 + Math.floor(Math.random() * 19) * 100;
+      p.soldiers = 1050 + Math.floor(tickRng() * 19) * 100;
     } else if (ambient.stage === "late") {
-      p.soldiers = 750 + Math.floor(Math.random() * 24) * 100;
+      p.soldiers = 750 + Math.floor(tickRng() * 24) * 100;
     } else {
-      p.soldiers = 450 + Math.floor(Math.random() * 28) * 100;
+      p.soldiers = 450 + Math.floor(tickRng() * 28) * 100;
     }
   }
 
@@ -651,21 +666,21 @@ export function applyAmbientMatchStageSnapshot(
       const cid = holyPool.pop();
       if (cid === undefined) break;
       owners[cid].owner = seat;
-      if (fortify && Math.random() < 0.65) {
+      if (fortify && baseRng() < 0.65) {
         owners[cid].kale = true;
         owners[cid].kaleBonus = 1;
       }
-      if (fortify && Math.random() < 0.35) {
+      if (fortify && baseRng() < 0.35) {
         owners[cid].taht = true;
       }
     }
   };
 
-  const shuffledSeats = shuffleWithRng([...activeSeats], rng);
+  const shuffledSeats = shuffleWithRng([...activeSeats], baseRng);
   if (ambient.stage === "early") {
-    if (shuffledSeats[0] !== undefined && Math.random() < 0.65) assignHoly(shuffledSeats[0], 1, false);
+    if (shuffledSeats[0] !== undefined && baseRng() < 0.65) assignHoly(shuffledSeats[0], 1, false);
     for (const s of shuffledSeats) {
-      const nCount = 1 + Math.floor(Math.random() * 2);
+      const nCount = 1 + Math.floor(baseRng() * 2);
       for (let i = 0; i < nCount; i++) {
         const nid = normalPool.pop();
         if (nid !== undefined) owners[nid].owner = s;
@@ -674,14 +689,14 @@ export function applyAmbientMatchStageSnapshot(
   } else if (ambient.stage === "mid") {
     assignHoly(shuffledSeats[0], 2, true);
     if (shuffledSeats[1] !== undefined) assignHoly(shuffledSeats[1], 1, false);
-    if (shuffledSeats[2] !== undefined && Math.random() < 0.6) assignHoly(shuffledSeats[2], 1, false);
+    if (shuffledSeats[2] !== undefined && baseRng() < 0.6) assignHoly(shuffledSeats[2], 1, false);
     for (const s of shuffledSeats) {
-      const nCount = 1 + Math.floor(Math.random() * 3);
+      const nCount = 1 + Math.floor(baseRng() * 3);
       for (let i = 0; i < nCount; i++) {
         const nid = normalPool.pop();
         if (nid !== undefined) {
           owners[nid].owner = s;
-          if (Math.random() < 0.25) {
+          if (baseRng() < 0.25) {
             owners[nid].kale = true;
             owners[nid].kaleBonus = 1;
           }
@@ -690,15 +705,15 @@ export function applyAmbientMatchStageSnapshot(
     }
   } else if (ambient.stage === "late") {
     assignHoly(shuffledSeats[0], 3, true);
-    if (shuffledSeats[1] !== undefined) assignHoly(shuffledSeats[1], 2 + (Math.random() < 0.45 ? 1 : 0), true);
+    if (shuffledSeats[1] !== undefined) assignHoly(shuffledSeats[1], 2 + (baseRng() < 0.45 ? 1 : 0), true);
     if (shuffledSeats[2] !== undefined) assignHoly(shuffledSeats[2], 1, false);
     for (const s of shuffledSeats) {
-      const nCount = 2 + Math.floor(Math.random() * 2);
+      const nCount = 2 + Math.floor(baseRng() * 2);
       for (let i = 0; i < nCount; i++) {
         const nid = normalPool.pop();
         if (nid !== undefined) {
           owners[nid].owner = s;
-          if (Math.random() < 0.35) {
+          if (baseRng() < 0.35) {
             owners[nid].kale = true;
             owners[nid].kaleBonus = 1;
           }
@@ -708,16 +723,16 @@ export function applyAmbientMatchStageSnapshot(
   } else {
     assignHoly(shuffledSeats[0], 3, true);
     if (shuffledSeats[1] !== undefined) {
-      assignHoly(shuffledSeats[1], activeSeats.length >= 3 && Math.random() < 0.6 ? 3 : 2, true);
+      assignHoly(shuffledSeats[1], activeSeats.length >= 3 && baseRng() < 0.6 ? 3 : 2, true);
     }
     if (shuffledSeats[2] !== undefined) assignHoly(shuffledSeats[2], 1, false);
     for (const s of shuffledSeats) {
-      const nCount = 1 + Math.floor(Math.random() * 3);
+      const nCount = 1 + Math.floor(baseRng() * 3);
       for (let i = 0; i < nCount; i++) {
         const nid = normalPool.pop();
         if (nid !== undefined) {
           owners[nid].owner = s;
-          if (Math.random() < 0.45) {
+          if (baseRng() < 0.45) {
             owners[nid].kale = true;
             owners[nid].kaleBonus = 1;
           }
@@ -739,7 +754,7 @@ export function applyAmbientMatchStageSnapshot(
         : `🏰 ${plName}, ${boardData[cid].name} şehrini sancağına kattı.`,
     );
   }
-  const randSeat = activeSeats[Math.floor(Math.random() * activeSeats.length)];
+  const randSeat = activeSeats[Math.floor(tickRng() * activeSeats.length)];
   const randName = players[randSeat]?.name ?? "Kağan";
   logs.unshift(
     ambient.stage === "climax" || ambient.stage === "late"
@@ -749,12 +764,12 @@ export function applyAmbientMatchStageSnapshot(
 
   const bankPool =
     ambient.stage === "early"
-      ? 2800 + Math.floor(Math.random() * 5) * 100
+      ? 2800 + Math.floor(tickRng() * 5) * 100
       : ambient.stage === "mid"
-        ? 2100 + Math.floor(Math.random() * 14) * 100
-        : 1500 + Math.floor(Math.random() * 24) * 100;
+        ? 2100 + Math.floor(tickRng() * 14) * 100
+        : 1500 + Math.floor(tickRng() * 24) * 100;
 
-  const turn = activeSeats[Math.floor(Math.random() * activeSeats.length)] ?? activeSeats[0];
+  const turn = activeSeats[ambient.matchRound % activeSeats.length] ?? activeSeats[0];
   return { round: ambient.matchRound, bankPool, turn, logs };
 }
 

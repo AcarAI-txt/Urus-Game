@@ -36,6 +36,7 @@ import {
   cityIds,
   freshOwners,
   freshPlayers,
+  HOLY_COUNT,
   HOLY_WIN_GOAL,
   isCorner,
   MAX_HAND,
@@ -47,6 +48,7 @@ import {
   type SquareType,
 } from "./boardData";
 import {
+  ALL_CARDS,
   buildDeck,
   cardById,
   getCardRoleMeta,
@@ -71,6 +73,7 @@ import { TutorialCoach } from "./components/TutorialCoach";
 import { WarriorPawn } from "./components/WarriorPawn";
 import {
   applyAmbientMatchStageSnapshot,
+  createAmbientRng,
   refreshAmbientLobbies,
   type AmbientLobbyEntry,
   type QuickMatchOpponentSlot,
@@ -366,6 +369,10 @@ export function GameBoard() {
   const [publicLobbies, setPublicLobbies] = useState<PublicLobbySummary[]>([]);
   const [ambientLobbies, setAmbientLobbies] = useState<AmbientLobbyEntry[]>(() => refreshAmbientLobbies([]));
   const [ambientRoomCode, setAmbientRoomCode] = useState<string | null>(null);
+  const ambientRoomCodeRef = useRef<string | null>(null);
+  ambientRoomCodeRef.current = ambientRoomCode;
+  const ambientWatchRngRef = useRef<(() => number) | null>(null);
+  const [retiredAmbientCodes, setRetiredAmbientCodes] = useState<string[]>([]);
   const [quickMaskedSeats, setQuickMaskedSeats] = useState<Record<number, boolean>>({});
   const [wsUrl, setWsUrl] = useState<string>(() => getDefaultWsUrl());
   const [mpConnected, setMpConnected] = useState(false);
@@ -2050,8 +2057,9 @@ export function GameBoard() {
     if (phase !== "roll") return;
     setLastWonAkin(null);
     const pi = turnRef.current;
-    const a = 1 + Math.floor(Math.random() * 6);
-    const b = 1 + Math.floor(Math.random() * 6);
+    const rng = ambientWatchRngRef.current ?? Math.random;
+    const a = 1 + Math.floor(rng() * 6);
+    const b = 1 + Math.floor(rng() * 6);
     const curPl = playersRef.current[pi];
     const bonus = curPl.rollBonus;
     const hasPiri = curPl.piriReisBuff;
@@ -2390,6 +2398,11 @@ export function GameBoard() {
     setModal(null);
     setWinner(w);
     setPhase("over");
+    if (ambientRoomCodeRef.current) {
+      const doneCode = ambientRoomCodeRef.current;
+      setRetiredAmbientCodes((prev) => (prev.includes(doneCode) ? prev : [...prev, doneCode]));
+      setAmbientLobbies((prev) => refreshAmbientLobbies(prev));
+    }
     addLog(`🏆 ${playersRef.current[w].name} 10 Kutsal Şehirden ${HOLY_WIN_GOAL} tanesini ele geçirdi!`);
     try {
       const myCurSeat = mpRoleRef.current === "solo" ? 3 : mpSeatRef.current;
@@ -3384,8 +3397,21 @@ export function GameBoard() {
         if (card.id === "tepki-fitne-atesi" || card.id === "tepki-arcura-kahkahasi" || card.id === "yeni-lura") {
           const allAlt = getAttackableRivalCities(atk, ownersRef.current).filter((id) => id !== cfg.sq);
           const otherAlt = allAlt.filter((id) => ownersRef.current[id].owner !== def);
+          const sortForRedirect = (list: number[]) =>
+            [...list].sort((a, b) => {
+              const aOwn = ownersRef.current[a].owner === def ? 1 : 0;
+              const bOwn = ownersRef.current[b].owner === def ? 1 : 0;
+              if (aOwn !== bOwn) return aOwn - bOwn; // Başka rakiplerin şehirleri en üste
+              const aHoly = holyRef.current.includes(a) ? 1 : 0;
+              const bHoly = holyRef.current.includes(b) ? 1 : 0;
+              return aHoly - bHoly;
+            });
           const altCities =
-            (card.id === "tepki-arcura-kahkahasi" || card.id === "tepki-fitne-atesi") && otherAlt.length > 0 ? otherAlt : allAlt;
+            card.id === "tepki-arcura-kahkahasi" || card.id === "tepki-fitne-atesi"
+              ? otherAlt.length > 0
+                ? sortForRedirect(otherAlt)
+                : sortForRedirect(allAlt)
+              : sortForRedirect(allAlt);
           if (altCities.length > 0) {
             openModal({
               kind: "luraRedirectPick",
@@ -3485,7 +3511,8 @@ export function GameBoard() {
       return;
     }
     const step = modal.rolls.length;
-    const v = 1 + Math.floor(Math.random() * 6);
+    const rng = ambientWatchRngRef.current ?? Math.random;
+    const v = 1 + Math.floor(rng() * 6);
     setDRolling(true);
     playDiceRoll();
     setDRot((prev) => {
@@ -3501,27 +3528,27 @@ export function GameBoard() {
         if (!m || m.kind !== "duel") return m;
         const { cfg, rolls } = m;
         if (step === 2 && cfg.atkRollMinMaxMode === "3dropLow") {
-          const v3 = 1 + Math.floor(Math.random() * 6);
+          const v3 = 1 + Math.floor(rng() * 6);
           const all3 = [rolls[0], v, v3];
           const top2Idx = [0, 1, 2].sort((a, b) => all3[b] - all3[a]).slice(0, 2);
           addLog(`⚔️ Bamsı Beyrek 3 zar attı: [${all3.join(", ")}] — en düşüğünü atmak için 2 zar seç!`);
           return { ...m, bamsiDice: all3, bamsiPicked: top2Idx };
         }
         if (step === 3 && cfg.defRollMinMaxMode === "3pickHigh2") {
-          const v3 = 1 + Math.floor(Math.random() * 6);
+          const v3 = 1 + Math.floor(rng() * 6);
           const all3 = [rolls[1], v, v3];
           const top2Idx = [0, 1, 2].sort((a, b) => all3[b] - all3[a]).slice(0, 2);
           addLog(`🐺 Cerberus 3 zar attı: [${all3.join(", ")}] — 2 zar seç!`);
           return { ...m, cerberusDice: all3, cerberusPicked: top2Idx };
         }
         if (step === 3 && cfg.defRollMinMaxMode === "2pickHigh") {
-          const extra = 1 + Math.floor(Math.random() * 6);
+          const extra = 1 + Math.floor(rng() * 6);
           const chosen = Math.max(v, extra);
           addLog(`🛡️ Alparslan'ın Pususu (${v} / ${extra}) → yüksek zar ${chosen} seçildi`);
           return { ...m, rolls: [...rolls, chosen] };
         }
         if (step === 3 && cfg.defRollMinMaxMode === "2pickLow") {
-          const extra = 1 + Math.floor(Math.random() * 6);
+          const extra = 1 + Math.floor(rng() * 6);
           const chosen = Math.min(v, extra);
           addLog(`😴 Şeb Hun (${v} / ${extra}) → düşük zar ${chosen} kabul edildi`);
           return { ...m, rolls: [...rolls, chosen] };
@@ -5276,7 +5303,21 @@ export function GameBoard() {
       };
     });
     const oFresh = freshOwners();
-    const hFresh = pickHoly();
+    const amb = opts?.ambientLobby;
+    let hFresh: number[];
+    if (amb) {
+      const hRng = createAmbientRng((amb.seed ^ 0x51f29d1) >>> 0);
+      const hPool = [...cityIds];
+      for (let i = hPool.length - 1; i > 0; i--) {
+        const j = Math.floor(hRng() * (i + 1));
+        [hPool[i], hPool[j]] = [hPool[j], hPool[i]];
+      }
+      hFresh = hPool.slice(0, HOLY_COUNT).sort((a, b) => a - b);
+      ambientWatchRngRef.current = createAmbientRng((amb.seed ^ ((amb.matchRound + 1) * 0x85ebca6b)) >>> 0);
+    } else {
+      hFresh = pickHoly();
+      ambientWatchRngRef.current = null;
+    }
     playersRef.current = pFresh;
     ownersRef.current = oFresh;
     holyRef.current = hFresh;
@@ -5292,7 +5333,17 @@ export function GameBoard() {
 
     const firstTurn = [0, 1, 2, 3].find((s) => seatMap[s] !== false) ?? 0;
 
-    deckRef.current = buildDeck(1);
+    if (amb) {
+      const dRng = createAmbientRng((amb.seed ^ 0x9e3779b9) >>> 0);
+      const dPool = ALL_CARDS.map((c) => c.id);
+      for (let i = dPool.length - 1; i > 0; i--) {
+        const j = Math.floor(dRng() * (i + 1));
+        [dPool[i], dPool[j]] = [dPool[j], dPool[i]];
+      }
+      deckRef.current = dPool;
+    } else {
+      deckRef.current = buildDeck(1);
+    }
     graveRef.current = [];
 
     let initRound = 1;
@@ -8717,35 +8768,65 @@ export function GameBoard() {
       }
 
       case "luraRedirectPick": {
-        modal.altCities.forEach((newSq) =>
-          mpBtn(`lura-${newSq}`, () => {
-            addLog(`🎭 ${modal.cardName}! Akın ${boardData[newSq].name} şehrine yönlendirildi!`);
-            enterDuelEngine({
-              ...modal.cfg,
-              sq: newSq,
-              def: ownersRef.current[newSq].owner as number,
-              kale: ownersRef.current[newSq].kale,
-            });
-          }),
-        );
+        const launchRedirect = (newSq: number) => {
+          const newDef = ownersRef.current[newSq].owner as number;
+          const srcCard = modal.cfg.cardId ? cardById(modal.cfg.cardId) : undefined;
+          const ignoresKale =
+            Boolean(playersRef.current[modal.cfg.atk].sahiTopuBuff) ||
+            (srcCard ? hasEffect(srcCard, "kale_iptal") : false);
+          addLog(`🎭 ${modal.cardName}! Akın ${boardData[newSq].name} (${playersRef.current[newDef]?.name ?? ""}) şehrine yönlendirildi!`);
+          enterDuelEngine({
+            ...modal.cfg,
+            sq: newSq,
+            def: newDef,
+            kale: Boolean(ownersRef.current[newSq].kale) && !ignoresKale,
+            kaleBonus: ownersRef.current[newSq].kaleBonus,
+          });
+        };
+        modal.altCities.forEach((newSq) => mpBtn(`lura-${newSq}`, () => launchRedirect(newSq)));
         const canSee = !isMultiplayer ? !aiPlayers[modal.cfg.def] : modal.cfg.def === mpSeat;
         title = modal.cardName;
-        text = `${boardData[modal.cfg.sq].name} akınını yönlendireceğin başka bir rakip şehrini seç:`;
+        text = `${boardData[modal.cfg.sq].name} akınını yönlendireceğin şehri seç (başka oyuncunun şehrini seçebilirsin):`;
         body = !canSee ? (
           <p className="text-xs italic text-muted-foreground">⏳ Diğer oyuncular karar veriyor...</p>
         ) : (
           <div className="city-list">
-            {modal.altCities.map((newSq) => (
-              <button
-                key={newSq}
-                type="button"
-                className="btn-city"
-                data-mp-act={`lura-${newSq}`}
-                onClick={mpModalActsRef.current[`lura-${newSq}`]}
-              >
-                {boardData[newSq].name}
-              </button>
-            ))}
+            {modal.altCities.map((newSq) => {
+              const cState = owners[newSq];
+              const ownId = cState?.owner;
+              const ownPl = ownId !== null && ownId !== undefined ? players[ownId] : null;
+              const isOwn = ownId === modal.cfg.def;
+              const isHolySq = holy.includes(newSq);
+              const badge = [
+                isHolySq ? "★" : "",
+                cState?.taht ? "Taht" : cState?.kale ? "Kale" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <button
+                  key={newSq}
+                  type="button"
+                  className={`btn-city ${isOwn ? "opacity-80" : "ring-1 ring-amber-400/50"}`}
+                  data-mp-act={`lura-${newSq}`}
+                  onClick={mpModalActsRef.current[`lura-${newSq}`]}
+                >
+                  <span className="inline-flex items-center gap-1 min-w-0 truncate">
+                    {ownPl && (
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ background: ownPl.color }}
+                      />
+                    )}
+                    <span className="truncate">{boardData[newSq].name}</span>
+                    {badge && <span className="shrink-0 text-[0.58rem] text-amber-300">{badge}</span>}
+                  </span>
+                  <span className={`shrink-0 text-[0.58rem] ${isOwn ? "text-stone-400" : "text-emerald-300 font-semibold"}`}>
+                    {isOwn ? "Senin" : ownPl?.name.split(" ")[0] ?? "Rakip"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         );
         break;
@@ -9117,7 +9198,7 @@ export function GameBoard() {
     if (!showHome || roomInfo) return;
     const tid = window.setInterval(() => {
       setAmbientLobbies((prev) => refreshAmbientLobbies(prev));
-    }, 60000);
+    }, 20000);
     return () => window.clearInterval(tid);
   }, [showHome, roomInfo]);
 
@@ -10389,7 +10470,29 @@ export function GameBoard() {
       return;
     }
 
-    if (m.kind === "golgeOyunlariPick" || m.kind === "bayanayPick" || m.kind === "luraRedirectPick" || m.kind === "mergenPick" || m.kind === "kiralikOffer" || m.kind === "milisOffer" || m.kind === "hirtikOffer" || m.kind === "buminHibe" || m.kind === "rolloOffer" || m.kind === "sonSahneOffer" || m.kind === "ocuFearTest" || m.kind === "gulyabaniOffer" || m.kind === "yikilanKibirPick") {
+    if (m.kind === "luraRedirectPick") {
+      const targetSq = m.altCities[0];
+      if (targetSq !== undefined && ownersRef.current[targetSq]?.owner !== null && ownersRef.current[targetSq]?.owner !== undefined) {
+        const newDef = ownersRef.current[targetSq].owner as number;
+        const srcCard = m.cfg.cardId ? cardById(m.cfg.cardId) : undefined;
+        const ignoresKale =
+          Boolean(playersRef.current[m.cfg.atk].sahiTopuBuff) ||
+          (srcCard ? hasEffect(srcCard, "kale_iptal") : false);
+        addLog(`⏱️ Süre doldu — ${m.cardName} akını otomatik ${boardData[targetSq].name} şehrine yönlendirdi!`);
+        enterDuelEngine({
+          ...m.cfg,
+          sq: targetSq,
+          def: newDef,
+          kale: Boolean(ownersRef.current[targetSq].kale) && !ignoresKale,
+          kaleBonus: ownersRef.current[targetSq].kaleBonus,
+        });
+      } else {
+        finishInterruptedAkin();
+      }
+      return;
+    }
+
+    if (m.kind === "golgeOyunlariPick" || m.kind === "bayanayPick" || m.kind === "mergenPick" || m.kind === "kiralikOffer" || m.kind === "milisOffer" || m.kind === "hirtikOffer" || m.kind === "buminHibe" || m.kind === "rolloOffer" || m.kind === "sonSahneOffer" || m.kind === "ocuFearTest" || m.kind === "gulyabaniOffer" || m.kind === "yikilanKibirPick") {
       addLog("⏱️ 12 sn karar süresi doldu — pas geçildi.");
       if ("duel" in m && m.duel) {
         setModal(m.duel);
@@ -10523,8 +10626,40 @@ export function GameBoard() {
     if (modal?.kind === "catalog" || modal?.kind === "graveyardView") return;
     if (cardHold && modal?.kind !== "cardReaction") return;
 
-    const aiDelayMs =
-      modal?.kind === "duel"
+    const isHumanPacedMatch = isAmbientWatch || (mpRole === "solo" && Object.keys(quickMaskedSeats).length > 0);
+    const paceHash =
+      Math.abs(
+        (turn * 977 +
+          round * 131 +
+          (phase === "end" ? 53 : 17) +
+          (modal?.kind?.length ?? 0) * 37 +
+          (modal?.kind === "duel" ? modal.rolls.length * 19 : 0)) %
+          100,
+      ) / 100;
+
+    const aiDelayMs = isHumanPacedMatch
+      ? modal?.kind === "duel"
+        ? modal.rolls.length === 4
+          ? Math.max(3000, duelUnlockAt > Date.now() ? duelUnlockAt - Date.now() + 300 : 0)
+          : 1750 + Math.floor(paceHash * 1150)
+        : modal?.kind === "conquer" ||
+            modal?.kind === "tapu" ||
+            modal?.kind === "taht" ||
+            modal?.kind === "kale" ||
+            modal?.kind === "goc" ||
+            modal?.kind === "manip" ||
+            modal?.kind === "kurgan" ||
+            modal?.kind === "akinCancelReaction" ||
+            modal?.kind === "akinLoseReaction" ||
+            modal?.kind === "cardReaction" ||
+            modal?.kind === "kervanReaction" ||
+            modal?.kind === "akinTarget" ||
+            modal?.kind === "luraRedirectPick"
+          ? 2200 + Math.floor(paceHash * 2100)
+          : !modal && phase === "end"
+            ? 2200 + Math.floor(paceHash * 2000)
+            : 2500 + Math.floor(paceHash * 2600)
+      : modal?.kind === "duel"
         ? modal.rolls.length === 4
           ? Math.max(2800, duelUnlockAt > Date.now() ? duelUnlockAt - Date.now() + 200 : 0)
           : 1150
@@ -10539,7 +10674,8 @@ export function GameBoard() {
             modal?.kind === "akinLoseReaction" ||
             modal?.kind === "cardReaction" ||
             modal?.kind === "kervanReaction" ||
-            modal?.kind === "akinTarget"
+            modal?.kind === "akinTarget" ||
+            modal?.kind === "luraRedirectPick"
           ? 1650
           : !modal && phase === "end"
             ? 1650
@@ -11207,12 +11343,17 @@ export function GameBoard() {
         case "luraRedirectPick": {
           if (!aiPlayers[modal.cfg.def]) return;
           const newSq = modal.altCities.find((id) => !holy.includes(id) && !owners[id].taht) ?? modal.altCities[0];
+          const srcCard = modal.cfg.cardId ? cardById(modal.cfg.cardId) : undefined;
+          const ignoresKale =
+            Boolean(playersRef.current[modal.cfg.atk].sahiTopuBuff) ||
+            (srcCard ? hasEffect(srcCard, "kale_iptal") : false);
           addLog(`🎭 ${modal.cardName}! Akın ${boardData[newSq].name} şehrine yönlendirildi!`);
           enterDuelEngine({
             ...modal.cfg,
             sq: newSq,
             def: ownersRef.current[newSq].owner as number,
-            kale: ownersRef.current[newSq].kale,
+            kale: Boolean(ownersRef.current[newSq].kale) && !ignoresKale,
+            kaleBonus: ownersRef.current[newSq].kaleBonus,
           });
           break;
         }
@@ -12858,7 +12999,7 @@ export function GameBoard() {
           errorMsg={mpError}
           room={roomInfo}
           mySeat={isMultiplayer ? mpSeat : null}
-          publicLobbies={[...publicLobbies, ...ambientLobbies]}
+          publicLobbies={[...publicLobbies, ...ambientLobbies.filter((a) => !retiredAmbientCodes.includes(a.code))]}
           onRefreshLobbies={handleRefreshLobbies}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
@@ -12912,7 +13053,7 @@ export function GameBoard() {
           errorMsg={mpError}
           room={roomInfo}
           mySeat={isMultiplayer ? mpSeat : null}
-          publicLobbies={[...publicLobbies, ...ambientLobbies]}
+          publicLobbies={[...publicLobbies, ...ambientLobbies.filter((a) => !retiredAmbientCodes.includes(a.code))]}
           onRefreshLobbies={handleRefreshLobbies}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
@@ -12978,6 +13119,8 @@ export function GameBoard() {
             <div className="flex flex-wrap items-center justify-center gap-2">
               {mpRole === "guest" ? (
                 <p className="text-xs text-amber-200">Oda kurucusunun yeni sefer başlatması bekleniyor.</p>
+              ) : isSpectator ? (
+                <p className="text-xs text-amber-200">Bu sefer tamamlandı ve oda kapandı.</p>
               ) : (
                 <button className="btn-rune" onClick={() => newGame()}>
                   <Dices className="h-4 w-4" /> Yeni Oyun
