@@ -3024,6 +3024,34 @@ export function GameBoard() {
     const def = cfg.def;
     const atk = cfg.atk;
     const activeList = playersRef.current.filter((p) => activeSeatsRef.current[p.id] !== false);
+
+    // Gümüş Akçe: Akın (ve kader kartı) 150 Asker karşılığında masadaki başka bir oyuncuya yönlendirilebilir
+    if (
+      !cfg.gumusChecked &&
+      !cfg.forbidDefClosed &&
+      playersRef.current[def].noCardPlayTurns === 0 &&
+      playersRef.current[def].soldiers >= 150 &&
+      playersRef.current[def].hand.includes("ekn-gumus-akce")
+    ) {
+      const altCities = getAttackableRivalCities(atk, ownersRef.current).filter((id) => {
+        const ow = ownersRef.current[id].owner;
+        return ow !== null && ow !== def && ow !== atk;
+      });
+      if (altCities.length > 0) {
+        openModal({
+          kind: "gumusAkceRedirect",
+          caster: atk,
+          victim: def,
+          cardId: cfg.cardId ?? "akin",
+          cardIdx: -1,
+          kindMode: "akin",
+          duelCfg: cfg,
+          altCities,
+        });
+        return;
+      }
+    }
+
     const maxS = Math.max(...activeList.map((p) => p.soldiers));
     const maxC = Math.max(...activeList.map((p) => getOwnedCities(p.id, ownersRef.current).length));
     const atkIsTop =
@@ -5964,7 +5992,7 @@ export function GameBoard() {
           <p className="text-xs text-parchment">
             {players[def].name}: Elinden 1 kartı çöpe at, yoksa zarından −2 puan düşer!
           </p>
-          {isMultiplayer && def !== mpSeat ? (
+          {aiPlayers[def] || (isMultiplayer && def !== mpSeat) ? (
             <p className="text-xs italic text-muted-foreground">{players[def].name} korku testi kararı veriyor...</p>
           ) : (
             <>
@@ -6324,7 +6352,7 @@ export function GameBoard() {
           <p className="text-xs text-parchment">
             {players[atk].name} zar avantajına rağmen akını kaybetti! {players[def].name}, rakibin elinden 1 kart seçebilirsin:
           </p>
-          {isMultiplayer && def !== mpSeat ? (
+          {aiPlayers[def] || (isMultiplayer && def !== mpSeat) ? (
             <p className="text-xs italic text-muted-foreground">{players[def].name} kart seçiyor...</p>
           ) : (
             <>
@@ -6411,46 +6439,125 @@ export function GameBoard() {
     }
 
     if (modal.kind === "gumusAkceRedirect") {
-      const { caster, victim, cardId, cardIdx } = modal;
+      const { caster, victim, cardId, cardIdx, kindMode, duelCfg, altCities } = modal;
       const gIdx = players[victim].hand.indexOf("ekn-gumus-akce");
       const redirectTargets = players.filter((p) => p.id !== victim && p.id !== caster && activeSeats[p.id] !== false);
-      redirectTargets.forEach((p) =>
-        mpBtn(`gumus-target-${p.id}`, () => {
-          if (gIdx !== -1) {
-            removeCardFromHand(victim, gIdx);
-            sendToGrave("ekn-gumus-akce");
-          }
-          addToBank(150);
-          updatePlayers((ps) => ps.map((pl, i) => (i === victim ? { ...pl, soldiers: pl.soldiers - 150 } : pl)));
-          addLog(`🪙 Gümüş Akçe! ${playersRef.current[victim].name} 150 ödeyip kartı ${p.name}'e yönlendirdi!`);
-          confirmPlayerPickAction(p.id, cardId, cardIdx, true);
-        }),
-      );
-      const keepAct = mpBtn("gumus-keep", () => confirmPlayerPickAction(victim, cardId, cardIdx, true));
+      const validAltCities = altCities ?? [];
+
+      const payGumusAkce = () => {
+        if (gIdx !== -1) {
+          removeCardFromHand(victim, gIdx);
+          sendToGrave("ekn-gumus-akce");
+          stageCard(victim, "ekn-gumus-akce", "reaction", 3000);
+        }
+        addToBank(150);
+        updatePlayers((ps) => ps.map((pl, i) => (i === victim ? { ...pl, soldiers: pl.soldiers - 150 } : pl)));
+      };
+
+      if (kindMode === "akin" && duelCfg) {
+        validAltCities.forEach((sqId) =>
+          mpBtn(`gumus-akin-${sqId}`, () => {
+            const newDef = ownersRef.current[sqId].owner;
+            if (newDef === null || newDef === duelCfg.atk) return;
+            payGumusAkce();
+            const sourceCard = duelCfg.cardId ? cardById(duelCfg.cardId) : undefined;
+            const ignoresKale =
+              Boolean(playersRef.current[duelCfg.atk].sahiTopuBuff) ||
+              (sourceCard ? hasEffect(sourceCard, "kale_iptal") : false);
+            const nextCfg: DuelConfig = {
+              ...duelCfg,
+              sq: sqId,
+              def: newDef,
+              kale: Boolean(ownersRef.current[sqId].kale) && !ignoresKale,
+              kaleBonus: ownersRef.current[sqId].kaleBonus,
+              gumusChecked: true,
+            };
+            addLog(
+              `🪙 Gümüş Akçe! ${playersRef.current[victim].name} 150 Asker ödeyip ${playersRef.current[caster].name}'in akınını ${playersRef.current[newDef].name} (${boardData[sqId].name}) şehrine yönlendirdi!`,
+            );
+            proceedAkinWithCancelCheck(nextCfg);
+          }),
+        );
+      } else {
+        redirectTargets.forEach((p) =>
+          mpBtn(`gumus-target-${p.id}`, () => {
+            payGumusAkce();
+            addLog(`🪙 Gümüş Akçe! ${playersRef.current[victim].name} 150 ödeyip kartı ${p.name}'e yönlendirdi!`);
+            confirmPlayerPickAction(p.id, cardId, cardIdx, true);
+          }),
+        );
+      }
+
+      const keepAct = mpBtn("gumus-keep", () => {
+        if (kindMode === "akin" && duelCfg) {
+          proceedAkinWithCancelCheck({ ...duelCfg, gumusChecked: true });
+        } else {
+          confirmPlayerPickAction(victim, cardId, cardIdx, true);
+        }
+      });
+
       const canSee = !isMultiplayer ? !aiPlayers[victim] : victim === mpSeat;
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Gümüş Akçe">
-          <h2 className="font-display text-lg tracking-widest text-gold">Gümüş Akçe</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-lg tracking-widest text-gold">Gümüş Akçe</h2>
+            {displayedAkinTimer !== null && (
+              <span
+                className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${
+                  displayedAkinTimer <= 3
+                    ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200"
+                    : "border-amber-400/60 bg-amber-950/80 text-amber-200"
+                }`}
+              >
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           <p className="text-xs text-parchment">
-            {players[victim].name}: {players[caster].name} sana “{cardById(cardId)?.name}” oynuyor. 150 Asker ödeyip bunu başka bir oyuncuya yönlendirebilirsin:
+            {kindMode === "akin" && duelCfg ? (
+              <>
+                {players[victim].name}: {players[caster].name} senin <span className="font-display">{boardData[duelCfg.sq].name}</span> şehrine akın başlattı! 150 Asker ödeyip akını başka bir oyuncunun şehrine yönlendirebilirsin:
+              </>
+            ) : (
+              <>
+                {players[victim].name}: {players[caster].name} sana “{cardById(cardId)?.name}” oynuyor. 150 Asker ödeyip bunu başka bir oyuncuya yönlendirebilirsin:
+              </>
+            )}
           </p>
           {!canSee ? (
-            <p className="text-xs italic text-muted-foreground">⏳ Diğer oyuncular karar veriyor...</p>
+            <p className="text-xs italic text-muted-foreground">⏳ {players[victim].name} Gümüş Akçe kararı veriyor...</p>
           ) : (
             <>
               <div className="flex flex-wrap justify-center gap-2">
-                {redirectTargets.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="btn-city flex items-center gap-1.5"
-                    data-mp-act={`gumus-target-${p.id}`}
-                    onClick={mpModalActsRef.current[`gumus-target-${p.id}`]}
-                  >
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} />
-                    {p.name}
-                  </button>
-                ))}
+                {kindMode === "akin" && duelCfg
+                  ? validAltCities.map((sqId) => {
+                      const sqOwnerId = owners[sqId].owner;
+                      if (sqOwnerId === null) return null;
+                      return (
+                        <button
+                          key={sqId}
+                          type="button"
+                          className="btn-rune btn-city flex items-center gap-1.5"
+                          data-mp-act={`gumus-akin-${sqId}`}
+                          onClick={mpModalActsRef.current[`gumus-akin-${sqId}`]}
+                        >
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ background: players[sqOwnerId].color }} />
+                          <span>{players[sqOwnerId].name.split(" ")[0]} · {boardData[sqId].name}</span>
+                        </button>
+                      );
+                    })
+                  : redirectTargets.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="btn-city flex items-center gap-1.5"
+                        data-mp-act={`gumus-target-${p.id}`}
+                        onClick={mpModalActsRef.current[`gumus-target-${p.id}`]}
+                      >
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} />
+                        {p.name}
+                      </button>
+                    ))}
               </div>
               <button type="button" className="btn-rune btn-blood" data-mp-act="gumus-keep" onClick={keepAct}>
                 Kullanma (Hedef Ben Kalayım)
@@ -6897,9 +7004,9 @@ export function GameBoard() {
             {column(def, "Savunan", [rolls[1], rolls[3]], cfg.defBonus, dTot, true)}
           </div>
 
-          {cfg.openDefHand && (
+          {cfg.openDefHand && (!isMultiplayer ? !aiPlayers[atk] : atk === mpSeat) && (
             <div className="w-full max-w-md rounded border border-amber-500/20 bg-black/30 px-2 py-1 text-[0.65rem] text-amber-200">
-              ☀️ Gün Han (Açık El): {players[def].hand.map((id) => cardById(id)?.name).join(", ") || "Boş"}
+              ☀️ Gün Han (Açık El — Yalnızca Saldıran Görür): {players[def].hand.map((id) => cardById(id)?.name).join(", ") || "Boş"}
             </div>
           )}
 
@@ -7385,7 +7492,7 @@ export function GameBoard() {
         const kurganPass = mpBtn("kurgan-pass", () => closeAndEnd(`${active.name} Kurgan'dan kart almadı.`));
         body = (
           <>
-            {handFull && (!isMultiplayer || turn === mpSeat) && (
+            {handFull && !aiPlayers[turn] && (!isMultiplayer || turn === mpSeat) && (
               <div className="flex w-full max-w-sm flex-col gap-1 border-b border-amber-500/20 pb-2">
                 <div className="text-[0.7rem] font-display text-amber-300">Elinden Atılacak Kartı Seç:</div>
                 {players[turn].hand.map((hcid, hi) => {
@@ -8455,15 +8562,21 @@ export function GameBoard() {
 
   const isMultiplayer = mpRole !== "solo";
   const isSpectator = mpRole === "spectator";
-  const humanHandIds = players.filter((p) => !aiPlayers[p.id]).map((p) => p.id);
-  const mySeat = isMultiplayer ? mpSeat : humanHandIds.length === 1 ? humanHandIds[0] : turn;
+  const humanHandIds = players.filter((p) => activeSeats[p.id] !== false && !aiPlayers[p.id]).map((p) => p.id);
+  const safeSoloHumanId = humanHandIds.length >= 1 ? (humanHandIds.includes(turn) ? turn : humanHandIds[0]) : null;
+  const mySeat = isMultiplayer ? mpSeat : (safeSoloHumanId ?? 3);
   const normalCitiesOwned = cityIds.filter((id) => !owners[id].destroyed && owners[id].owner === turn && !holy.includes(id));
   const emptyHolyCities = holy.filter((id) => !owners[id].destroyed && owners[id].owner === null);
   const canBuyCardNow =
     handPlayable && !boughtCardThisTurn && active.soldiers >= 100 && (deckSize > 0 || grave.length > 0);
   const humanTurn = isSpectator ? false : isMultiplayer ? turn === mpSeat && !aiPlayers[turn] : !aiPlayers[turn];
   const canHolyTradeNow = handPlayable && humanTurn && normalCitiesOwned.length >= 3 && emptyHolyCities.length > 0;
-  const dockPlayer = isMultiplayer ? (players[mpSeat] ?? players[0]) : humanHandIds.length === 1 ? players[humanHandIds[0]] : active;
+  const dockPlayer = isMultiplayer
+    ? (players[mpSeat] ?? players[0])
+    : safeSoloHumanId !== null
+      ? players[safeSoloHumanId]
+      : players[0];
+  const hideDockHand = isSpectator || (isMultiplayer ? Boolean(aiPlayers[mpSeat]) : safeSoloHumanId === null);
   const isTurnTimerPaused =
     showHome ||
     lobbyOpen ||
@@ -9324,6 +9437,16 @@ export function GameBoard() {
       return;
     }
 
+    if (m.kind === "gumusAkceRedirect") {
+      addLog("⏱️ 7 sn Gümüş Akçe süresi doldu — hedef değişmedi.");
+      if (m.kindMode === "akin" && m.duelCfg) {
+        proceedAkinWithCancelCheck({ ...m.duelCfg, gumusChecked: true });
+      } else {
+        confirmPlayerPickAction(m.victim, m.cardId, m.cardIdx, true);
+      }
+      return;
+    }
+
     if (m.kind === "duel") {
       if (m.piriPendingRoll) {
         const pending = m.piriPendingRoll;
@@ -9401,6 +9524,9 @@ export function GameBoard() {
       akinStageDuration = 7;
     } else if (modal.kind === "mudahaleSide" && !aiPlayers[modal.actor]) {
       akinStageKey = `mudahale:${modal.actor}:${modal.cardId}`;
+      akinStageDuration = 7;
+    } else if (modal.kind === "gumusAkceRedirect" && !aiPlayers[modal.victim]) {
+      akinStageKey = `gumus:${modal.victim}:${modal.caster}:${modal.cardId}`;
       akinStageDuration = 7;
     } else if (modal.kind === "duel") {
       if (modal.piriPendingRoll) {
@@ -10282,13 +10408,50 @@ export function GameBoard() {
         }
         case "gumusAkceRedirect": {
           if (!aiPlayers[modal.victim]) return;
-          const others = players.filter((p) => p.id !== modal.victim && p.id !== modal.caster);
+          if (modal.kindMode === "akin" && modal.duelCfg) {
+            const altList = modal.altCities ?? [];
+            const targetSq = altList[0];
+            if (targetSq !== undefined && players[modal.victim].soldiers >= 250) {
+              const newDef = ownersRef.current[targetSq].owner;
+              if (newDef !== null && newDef !== modal.duelCfg.atk) {
+                const gIdx = players[modal.victim].hand.indexOf("ekn-gumus-akce");
+                if (gIdx !== -1) {
+                  removeCardFromHand(modal.victim, gIdx);
+                  sendToGrave("ekn-gumus-akce");
+                  stageCard(modal.victim, "ekn-gumus-akce", "reaction", 3000);
+                }
+                addToBank(150);
+                updatePlayers((ps) => ps.map((pl, i) => (i === modal.victim ? { ...pl, soldiers: pl.soldiers - 150 } : pl)));
+                const sourceCard = modal.duelCfg.cardId ? cardById(modal.duelCfg.cardId) : undefined;
+                const ignoresKale =
+                  Boolean(playersRef.current[modal.duelCfg.atk].sahiTopuBuff) ||
+                  (sourceCard ? hasEffect(sourceCard, "kale_iptal") : false);
+                const nextCfg: DuelConfig = {
+                  ...modal.duelCfg,
+                  sq: targetSq,
+                  def: newDef,
+                  kale: Boolean(ownersRef.current[targetSq].kale) && !ignoresKale,
+                  kaleBonus: ownersRef.current[targetSq].kaleBonus,
+                  gumusChecked: true,
+                };
+                addLog(
+                  `🪙 Gümüş Akçe! ${players[modal.victim].name} 150 ödeyip akını ${players[newDef].name} (${boardData[targetSq].name}) şehrine yönlendirdi!`,
+                );
+                proceedAkinWithCancelCheck(nextCfg);
+                break;
+              }
+            }
+            proceedAkinWithCancelCheck({ ...modal.duelCfg, gumusChecked: true });
+            break;
+          }
+          const others = players.filter((p) => p.id !== modal.victim && p.id !== modal.caster && activeSeats[p.id] !== false);
           const target = others[0];
           if (target && players[modal.victim].soldiers >= 250) {
             const gIdx = players[modal.victim].hand.indexOf("ekn-gumus-akce");
             if (gIdx !== -1) {
               removeCardFromHand(modal.victim, gIdx);
               sendToGrave("ekn-gumus-akce");
+              stageCard(modal.victim, "ekn-gumus-akce", "reaction", 3000);
             }
             addToBank(150);
             updatePlayers((ps) => ps.map((pl, i) => (i === modal.victim ? { ...pl, soldiers: pl.soldiers - 150 } : pl)));
@@ -11313,6 +11476,7 @@ export function GameBoard() {
               handPlayable={dockHandPlayable}
               isReactionWindow={isReactionWindow}
               isSpectator={isSpectator}
+              isHandHidden={hideDockHand}
               onLeaveSpectate={handleReturnHome}
               canPlay={canPlay}
               canReact={canReactCard}

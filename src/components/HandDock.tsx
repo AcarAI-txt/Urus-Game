@@ -9,6 +9,7 @@ interface HandDockProps {
   handPlayable: boolean;
   isReactionWindow: boolean;
   isSpectator?: boolean;
+  isHandHidden?: boolean;
   onLeaveSpectate?: () => void;
   canPlay: (cardId: string) => boolean;
   canReact?: (cardId: string) => boolean;
@@ -23,6 +24,7 @@ export function HandDock({
   handPlayable,
   isReactionWindow,
   isSpectator = false,
+  isHandHidden = false,
   onLeaveSpectate,
   canPlay,
   canReact,
@@ -37,15 +39,15 @@ export function HandDock({
   const focusedIdx = selectedIdx ?? hoveredIdx;
   const canHoverPointer = typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
 
-  if (isSpectator) {
+  if (isSpectator || isHandHidden || player.hand.some((cid) => cid === "__hidden__")) {
     return (
       <section className="hand-dock relative z-20 flex w-full max-w-[920px] shrink-0 flex-col items-center px-1 sm:px-2 pt-0.5 sm:pt-1.5">
         <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-sky-500/45 bg-black/80 px-3.5 py-2 text-xs text-sky-100 shadow-lg">
           <Eye className="h-4 w-4 text-sky-300" />
           <span className="font-display tracking-wider text-sky-200">
-            İzleyici Modu · Oyuncuların gizli elleri gizlenir
+            {isSpectator ? "İzleyici Modu · Oyuncuların gizli elleri gizlenir" : "Gizli El · Yalnızca kendi elini görebilirsin"}
           </span>
-          {onLeaveSpectate && (
+          {isSpectator && onLeaveSpectate && (
             <button
               type="button"
               onClick={onLeaveSpectate}

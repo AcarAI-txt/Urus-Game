@@ -28,7 +28,7 @@ export const DEFAULT_AI_PLAYERS: Record<number, boolean> = {
   1: true, // Tomris Hatun
   2: true, // Alp Er Tunga
   3: false, // Bilge Kağan (İnsan Oyuncu)
-  4: false, // Mete Han (5. Koltuk)
+  4: true, // Mete Han (5. Koltuk)
 };
 
 export const AI_PROFILES: Record<number, AiProfile> = {

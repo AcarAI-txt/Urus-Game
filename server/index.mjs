@@ -223,7 +223,10 @@ function broadcastToRoom(room, payload) {
 function maskSnapshotForSeat(state, targetSeat) {
   if (!state) return null;
   const modal = state.modal;
-  const openDefHand = modal?.kind === "duel" && modal.cfg?.openDefHand ? modal.cfg.def : null;
+  const openDefHand =
+    modal?.kind === "duel" && modal.cfg?.openDefHand && modal.cfg?.atk === targetSeat
+      ? modal.cfg.def
+      : null;
   const openYikilanAtk = modal?.kind === "yikilanKibirPick" && modal.def === targetSeat ? modal.atk : null;
   const revealedBayanay = modal?.kind === "bayanayPick" && modal.atk === targetSeat
     ? { def: modal.def, indices: new Set(modal.revealedIndices || []) }

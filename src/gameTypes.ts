@@ -60,6 +60,7 @@ export interface DuelConfig {
   atkKurtAdam12?: boolean;      // Kurt Adam (çift -> 12)
   defIronWill?: boolean;        // Çelik İrade (fark <= 2 ise savunan kazanır)
   losePenaltyMultiplier?: number; // Hınkır Munkur (ceza x2)
+  gumusChecked?: boolean;       // Gümüş Akçe yönlendirme kontrolü
   subedeyStep?: 1 | 2;
   subedeyFirstLost?: boolean;
   subedeyFirstCity?: number;
@@ -182,7 +183,16 @@ export type Modal =
   | { kind: "spartacusReaction"; buyer: number; sq: number; cost: number; verb: string; holders: number[] }
   | { kind: "yikilanKibirPick"; def: number; atk: number; cfg: DuelConfig }
   | { kind: "kutsalIttifakOffer"; leader: number; holders: number[] }
-  | { kind: "gumusAkceRedirect"; caster: number; victim: number; cardId: string; cardIdx: number; kindMode: "player" }
+  | {
+      kind: "gumusAkceRedirect";
+      caster: number;
+      victim: number;
+      cardId: string;
+      cardIdx: number;
+      kindMode: "player" | "akin";
+      duelCfg?: DuelConfig;
+      altCities?: number[];
+    }
   | { kind: "bayanayPick"; atk: number; def: number; revealedIndices: number[] }
   | { kind: "luraRedirectPick"; cfg: DuelConfig; cardName: string; altCities: number[] }
   | { kind: "holyTrade"; selectedNormal: number[]; targetHoly: number | null }
