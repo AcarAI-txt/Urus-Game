@@ -359,7 +359,7 @@ export function HomeScreen({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5 rounded border border-amber-900/35 bg-stone-900/70 px-3 py-2">
                   <div className="flex items-center justify-between font-cinzel text-[11px] text-amber-200">
-                    <span>🥁 Savaş Müziği (Telifsiz)</span>
+                    <span>🥁 Savaş Müziği</span>
                     <span className="font-bold text-amber-300">%{Math.round(audioPrefs.musicVolume * 100)}</span>
                   </div>
                   <input
