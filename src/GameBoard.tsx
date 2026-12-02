@@ -68,6 +68,7 @@ import { HomeScreen, type CapacityOption, type CreateRoomOptions } from "./compo
 import { LobbyModal } from "./components/LobbyModal";
 import { PlayerAvatar, PlayerSidebar } from "./components/PlayerSidebar";
 import { WarriorPawn } from "./components/WarriorPawn";
+import { refreshAmbientLobbies, type AmbientLobbyEntry } from "./ambientLobbies";
 import { recordLocalCardPlay } from "./playerStats";
 import { Die, faceRotation } from "./Dice";
 import {
@@ -355,6 +356,8 @@ export function GameBoard() {
   const [lobbyOpen, setLobbyOpen] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>("normal");
   const [publicLobbies, setPublicLobbies] = useState<PublicLobbySummary[]>([]);
+  const [ambientLobbies, setAmbientLobbies] = useState<AmbientLobbyEntry[]>(() => refreshAmbientLobbies([]));
+  const [ambientRoomCode, setAmbientRoomCode] = useState<string | null>(null);
   const [wsUrl, setWsUrl] = useState<string>(() => getDefaultWsUrl());
   const [mpConnected, setMpConnected] = useState(false);
   const [mpConnecting, setMpConnecting] = useState(false);
@@ -8922,8 +8925,17 @@ export function GameBoard() {
     modal?.kind === "kutsalIttifakOffer" ||
     modal?.kind === "gumusAkceRedirect";
 
+  useEffect(() => {
+    if (!showHome || roomInfo) return;
+    const tid = window.setInterval(() => {
+      setAmbientLobbies((prev) => refreshAmbientLobbies(prev));
+    }, 30000);
+    return () => window.clearInterval(tid);
+  }, [showHome, roomInfo]);
+
   const isMultiplayer = mpRole !== "solo";
-  const isSpectator = mpRole === "spectator";
+  const isAmbientWatch = ambientRoomCode !== null && mpRole === "solo";
+  const isSpectator = mpRole === "spectator" || isAmbientWatch;
   const myOwnSeatId = isMultiplayer ? mpSeat : (!aiPlayers[3] || activeSeats[3] === false ? 3 : -1);
   const amEliminated =
     myOwnSeatId >= 0 && activeSeats[myOwnSeatId] === false && winner === null && !showHome && !lobbyOpen;
@@ -9335,6 +9347,7 @@ export function GameBoard() {
   }
 
   async function handleRefreshLobbies() {
+    setAmbientLobbies((prev) => refreshAmbientLobbies(prev));
     try {
       const ws = await ensureWs(wsUrl, false);
       ws.send(JSON.stringify({ type: "LIST_ROOMS" }));
@@ -9344,6 +9357,7 @@ export function GameBoard() {
   }
 
   async function handleCreateRoom(opts: CreateRoomOptions) {
+    setAmbientRoomCode(null);
     const { playerName, fillWithAi, mode = "normal", isPublic = true, maxPlayers = 4, title, avatarId } = opts;
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
@@ -9370,6 +9384,7 @@ export function GameBoard() {
   }
 
   async function handleJoinRoom(code: string, playerName: string, avatarId?: string) {
+    setAmbientRoomCode(null);
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
     persistPreferredName(playerName);
@@ -9382,7 +9397,49 @@ export function GameBoard() {
     }
   }
 
+  function startAmbientSpectate(ambient: AmbientLobbyEntry) {
+    intentionalLeaveRef.current = true;
+    clearMpSession();
+    if (roomInfo) handleLeaveRoom();
+    setMpRole("solo");
+    setMpSeat(3);
+    setGameMode(ambient.mode);
+    setLobbyOpen(false);
+    setShowHome(false);
+    setAmbientRoomCode(ambient.code);
+
+    const activeMap: Record<number, boolean> = { 0: false, 1: false, 2: false, 3: false, 4: false };
+    const aiMap: Record<number, boolean> = { 0: false, 1: false, 2: false, 3: false, 4: false };
+    const names: Record<number, string> = {};
+    const avatarIds: Record<number, string> = {};
+    const aiProfileIds: Record<number, string> = {};
+
+    for (const slot of ambient.players) {
+      activeMap[slot.seat] = true;
+      aiMap[slot.seat] = true;
+      names[slot.seat] = slot.name;
+      avatarIds[slot.seat] = slot.avatarId;
+      aiProfileIds[slot.seat] = slot.aiProfileId;
+    }
+
+    const rosterText = ambient.players.map((p) => p.name).join(" · ");
+    newGame({
+      names,
+      avatarIds,
+      aiProfileIds,
+      activeMap,
+      aiMap,
+      initialLog: `⚔️ Canlı Maç (#${ambient.code}) · ${rosterText}`,
+    });
+  }
+
   async function handleSpectateRoom(code: string) {
+    const ambientMatch = ambientLobbies.find((a) => a.code === code);
+    if (ambientMatch) {
+      startAmbientSpectate(ambientMatch);
+      return;
+    }
+    setAmbientRoomCode(null);
     intentionalLeaveRef.current = true;
     clearMpSession();
     try {
@@ -9394,6 +9451,7 @@ export function GameBoard() {
   }
 
   async function handleQuickMatch(playerName: string, mode: GameMode, maxPlayers: CapacityOption = 4, avatarId?: string) {
+    setAmbientRoomCode(null);
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
     persistPreferredName(playerName);
@@ -9435,6 +9493,7 @@ export function GameBoard() {
   }
 
   function handleLeaveRoom() {
+    setAmbientRoomCode(null);
     intentionalLeaveRef.current = true;
     clearMpSession();
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -9448,6 +9507,7 @@ export function GameBoard() {
   }
 
   function handleReturnHome() {
+    setAmbientRoomCode(null);
     if (mpRole === "spectator") {
       intentionalLeaveRef.current = true;
       clearMpSession();
@@ -9472,6 +9532,7 @@ export function GameBoard() {
   }
 
   function handleStartAiSolo(playerName: string, selectedAiIds?: string[], avatarId?: string) {
+    setAmbientRoomCode(null);
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = true;
     clearMpSession();
@@ -11483,7 +11544,7 @@ export function GameBoard() {
             <span>
               {amEliminated
                 ? "💀 Ordun tükendi — Maçı İzliyorsun"
-                : `👁️ Canlı Maç İzleniyor (${roomInfo?.code ?? "Oda"}) — Sadece İzleme Modu`}
+                : `👁️ Canlı Maç İzleniyor (${roomInfo?.code ?? ambientRoomCode ?? "Oda"}) — Sadece İzleme Modu`}
             </span>
             <button
               type="button"
@@ -11676,7 +11737,7 @@ export function GameBoard() {
                       {p.name.split(" ")[0]}
                     </span>
                     <span className="ml-auto shrink-0 text-[0.48rem] text-stone-400">
-                      {aiPlayers[p.id] ? "YZ" : p.id === mySeat ? "SEN" : "RKP"}
+                      {isAmbientWatch ? "OYN" : aiPlayers[p.id] ? "YZ" : p.id === mySeat ? "SEN" : "RKP"}
                     </span>
                   </div>
                   <div className="mt-0.5 flex w-full items-center justify-between text-[0.52rem] text-amber-200/90">
@@ -12386,6 +12447,7 @@ export function GameBoard() {
         roomCode={roomInfo?.code ?? null}
         mySeat={mySeat}
         activeSeats={activeSeats}
+        hideAiBadges={isAmbientWatch}
         onOpenCatalog={() => setLocalOverlay("catalog")}
         onOpenGraveyard={() => setLocalOverlay("graveyardView")}
         onPreviewCard={setPreviewCardId}
@@ -12491,7 +12553,7 @@ export function GameBoard() {
           errorMsg={mpError}
           room={roomInfo}
           mySeat={isMultiplayer ? mpSeat : null}
-          publicLobbies={publicLobbies}
+          publicLobbies={[...publicLobbies, ...ambientLobbies]}
           onRefreshLobbies={handleRefreshLobbies}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
@@ -12519,7 +12581,7 @@ export function GameBoard() {
           errorMsg={mpError}
           room={roomInfo}
           mySeat={isMultiplayer ? mpSeat : null}
-          publicLobbies={publicLobbies}
+          publicLobbies={[...publicLobbies, ...ambientLobbies]}
           onRefreshLobbies={handleRefreshLobbies}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}

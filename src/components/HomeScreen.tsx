@@ -95,7 +95,7 @@ export function HomeScreen({
   const stats = readLocalStats();
   const nameCheck = validatePlayerName(name);
   const myAvatar = getAvatarById(selectedAvatarId);
-  const rankedLobbies = publicLobbies.filter((r) => r.mode === "ranked" && !r.started);
+  const rankedLobbies = publicLobbies.filter((r) => r.mode === "ranked");
 
   const openMode = (target: Exclude<HomeView, "hub">) => {
     setView(target);
@@ -423,6 +423,7 @@ export function HomeScreen({
                   rankedLobbies={rankedLobbies}
                   onRefreshLobbies={onRefreshLobbies}
                   onJoinRoom={onJoinRoom}
+                  onSpectateRoom={onSpectateRoom}
                   onCreateRoom={onCreateRoom}
                   onQuickMatch={onQuickMatch}
                 />

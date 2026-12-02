@@ -13,6 +13,7 @@ export function RankedSubView({
   rankedLobbies,
   onRefreshLobbies,
   onJoinRoom,
+  onSpectateRoom,
   onCreateRoom,
   onQuickMatch,
 }: {
@@ -23,6 +24,7 @@ export function RankedSubView({
   rankedLobbies: PublicLobbySummary[];
   onRefreshLobbies: () => void;
   onJoinRoom: (code: string, playerName: string, avatarId?: string) => void;
+  onSpectateRoom?: (code: string) => void;
   onCreateRoom: (opts: CreateRoomOptions) => void;
   onQuickMatch: (playerName: string, mode: "ranked", maxPlayers?: CapacityOption, avatarId?: string) => void;
 }) {
@@ -133,23 +135,42 @@ export function RankedSubView({
                   key={item.code}
                   className="flex items-center justify-between gap-3 rounded-xl border border-amber-500/35 bg-stone-900/80 p-3"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate font-cinzel text-sm font-bold text-amber-100">
-                      {item.title || `${item.hostName}'ın Dereceli Seferi`}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="truncate font-cinzel text-sm font-bold text-amber-100">
+                          {item.title || `${item.hostName}'ın Dereceli Seferi`}
+                        </div>
+                        {item.started && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-950/75 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                            Canlı{(item.spectatorCount ?? 0) > 0 ? ` · ${item.spectatorCount}` : ""}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-stone-400">
+                        Kurucu: {item.hostName} · <span className="font-mono">#{item.code}</span> ·{" "}
+                        <span className="font-semibold text-amber-300">{item.playerCount}/{maxP} Kağan</span>
+                      </div>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-stone-400">
-                      Kurucu: {item.hostName} · <span className="font-mono">#{item.code}</span> ·{" "}
-                      <span className="font-semibold text-amber-300">{item.playerCount}/{maxP} Kağan</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!nameOk || connecting}
-                    onClick={() => nameOk && onJoinRoom(item.code, playerName, avatarId)}
-                    className="amber-gradient-btn press-feedback shrink-0 rounded-lg px-4 py-2 font-cinzel text-xs font-bold text-black disabled:opacity-45"
-                  >
-                    KATIL
-                  </button>
+                    {item.started ? (
+                      <button
+                        type="button"
+                        disabled={connecting || !onSpectateRoom}
+                        onClick={() => onSpectateRoom?.(item.code)}
+                        className="press-feedback shrink-0 rounded-lg border border-sky-400/60 bg-sky-950/80 px-3.5 py-2 font-cinzel text-xs font-bold text-sky-100 hover:bg-sky-900 disabled:opacity-45"
+                      >
+                        İZLE
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!nameOk || connecting}
+                        onClick={() => nameOk && onJoinRoom(item.code, playerName, avatarId)}
+                        className="amber-gradient-btn press-feedback shrink-0 rounded-lg px-4 py-2 font-cinzel text-xs font-bold text-black disabled:opacity-45"
+                      >
+                        KATIL
+                      </button>
+                    )}
                 </article>
               );
             })}

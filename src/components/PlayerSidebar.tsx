@@ -110,6 +110,7 @@ interface PlayerSidebarProps {
   roomCode?: string | null;
   mySeat?: number;
   activeSeats?: Record<number, boolean>;
+  hideAiBadges?: boolean;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
@@ -136,6 +137,7 @@ export function PlayerSidebar({
   roomCode = null,
   mySeat = 3,
   activeSeats,
+  hideAiBadges = false,
   mobileOpen = false,
   onCloseMobile,
 }: PlayerSidebarProps) {
@@ -276,7 +278,7 @@ export function PlayerSidebar({
                       <div className="flex min-w-0 items-center gap-1.5">
                         <WarriorPawn seat={p.id} color={p.color} name={p.name} size="badge" isMe={isMe} />
                         <span className="truncate font-display text-sm font-bold text-parchment">{p.name}</span>
-                        {aiPlayers[p.id] ? (
+                        {!hideAiBadges && aiPlayers[p.id] ? (
                           (() => {
                             const prof = getAiProfile(p);
                             const docClr = DOCTRINE_COLORS[prof.doctrine];
@@ -290,7 +292,7 @@ export function PlayerSidebar({
                               </span>
                             );
                           })()
-                        ) : isMe && (isAiMode || isMultiplayer) ? (
+                        ) : !hideAiBadges && isMe && (isAiMode || isMultiplayer) ? (
                           <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-950/75 px-1 py-0.5 text-[0.52rem] font-semibold text-emerald-200">
                             SEN
                           </span>
