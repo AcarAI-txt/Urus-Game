@@ -3,68 +3,67 @@ import { TURKISH_AVATARS } from "./avatarsData";
 import { boardData, cityIds, MAX_HAND, type CityState, type Player } from "./boardData";
 import type { PublicLobbySummary } from "./multiplayer";
 
-// Sayısız, alt çizgisiz, doğal Türk oyuncu isimleri (~350+)
-const SEED_NORMAL_NICKS: string[] = [
-  "yusuf", "haydar", "emre", "ahmet", "mehmet", "mustafa", "furkan", "ziya",
-  "oguzhan", "omer", "faruk", "burak", "mert", "mertcan", "kerem", "alperen",
-  "batuhan", "kadir", "enes", "hasan", "ibrahim", "tolga", "kaan", "berke",
-  "arda", "yasin", "tarik", "selim", "selimhan", "emirhan", "serdar", "cengiz",
-  "onur", "umut", "umutcan", "volkan", "sinan", "gokhan", "taha", "samet",
-  "ramazan", "harun", "ismail", "recep", "hamza", "halil", "yunus", "erdem",
-  "oguz", "fatih", "kemal", "zeynep", "elif", "elifnur", "ece", "ayse",
-  "melis", "defne", "beyza", "sude", "irem", "berna", "cemre", "gamze",
-  "busra", "merve", "kubra", "hilal", "damla", "nisanur", "aslihan", "selin",
-  "deniz", "doruk", "dorukhan", "bartu", "poyraz", "tuna", "tunahan", "metehan",
-  "kutay", "orkun", "ugur", "ugurcan", "koray", "hakan", "levent", "nihat",
-  "osman", "orhan", "murat", "tuncay", "cagatay", "baris", "tayfun", "cenk",
-  "ilkay", "ferhat", "cihan", "mahmut", "bekir", "salih", "adem", "eyup",
-  "bilal", "talha", "resul", "sabri", "berkay", "dogukan", "batu", "emircan",
-  "sefa", "eren", "efe", "boran", "ilker", "serkan", "evren", "ergun",
-  "metin", "taner", "suat", "niyazi", "zeki", "fehmi", "sadi", "kazim",
-  "necip", "refik", "galip", "selcuk", "bayram", "ozgur", "ozan", "caner",
-  "soner", "zafer", "yener", "kubilay", "cemal", "celal", "necat", "vedat",
+// ~%35 Erkek ağırlıklı normal isimler + Türk komutanlar (az sayıda sıradan kadın ismi, abartı rakam yok)
+const NORMAL_POOL: string[] = [
+  "yusuf", "haydar", "emre", "furkan", "ziya", "ahmet", "mehmet", "mustafa",
+  "oguzhan", "omer", "faruk", "burak", "mert", "kerem", "alperen", "batuhan",
+  "kadir", "enes", "hasan", "ibrahim", "tolga", "kaan", "berke", "arda",
+  "yasin", "tarik", "selim", "emirhan", "serdar", "cengiz", "onur", "umut",
+  "volkan", "sinan", "gokhan", "taha", "samet", "ramazan", "harun", "ismail",
+  "recep", "hamza", "halil", "yunus", "erdem", "oguz", "fatih", "kemal",
+  "doruk", "bartu", "poyraz", "tuna", "metehan", "kutay", "orkun", "ugur",
+  "koray", "hakan", "levent", "nihat", "osman", "orhan", "murat", "tuncay",
+  "cagatay", "baris", "tayfun", "cenk", "ilkay", "ferhat", "cihan", "mahmut",
+  "bekir", "salih", "adem", "eyup", "bilal", "talha", "resul", "sabri",
+  "berkay", "dogukan", "batu", "sefa", "eren", "efe", "boran", "ilker",
+  "serkan", "evren", "metin", "taner", "suat", "zeki", "selcuk", "ozgur",
+  "ozan", "caner", "soner", "zafer", "yener", "kubilay", "cemal", "celal",
   "oktay", "alp", "timur", "baybars", "alparslan", "yavuz", "ilteris", "bumin",
-  "tarkan", "bamsi", "konuralp", "turgut", "akcakoca", "meliksah", "karahan", "utku",
-  "anil", "ege", "emir", "yigit", "kerim", "berat", "ali", "veli",
-  "can", "ozkan", "erhan", "ercan", "eylul", "su", "naz", "ipek",
-  "derya", "duygu", "esra", "funda", "gizem", "hande", "ilayda", "kardelen",
-  "lale", "mine", "neslihan", "ozge", "pelin", "ruya", "seda", "tugba",
-  "yagmur", "zehra", "asli", "bahar", "ceren", "dilara", "eda", "fatma",
-  "gozde", "hazal", "irmak", "kivilcim", "leyla", "melike", "nihan", "oyku",
-  "pinar", "revna", "simge", "tuba", "yaprak", "zerrin", "alpay", "altan",
-  "arman", "atahan", "aybars", "berk", "berkant", "birkan", "buğra", "caglar",
-  "cankut", "demir", "devrim", "dogan", "efecan", "egemen", "ekrem", "elvan",
-  "ender", "enescan", "engin", "eray", "erdinc", "erkan", "erman", "erol",
-  "ersin", "ertan", "eray", "ferdi", "firat", "gokalp", "gokberk", "goktug",
-  "gorkem", "guven", "hakanhan", "haluk", "hamdi", "hayri", "hidayet", "hikmet",
-  "hilmi", "huseyin", "ihsan", "ilhan", "ilyas", "inan", "irfan", "iskender",
-  "izzet", "kagan", "kamber", "kamil", "kartal", "kayra", "kenan", "kivanç",
-  "korhan", "korkmaz", "korkut", "kudret", "kunt", "kursat", "kutsal", "kutlu",
-  "leventhan", "lokman", "lutfi", "mahir", "malik", "mensur", "mertol", "mesut",
-  "mikail", "mirac", "mithat", "muammer", "muharrem", "muhsin", "murathan", "musa",
-  "muzaffer", "naci", "nadir", "naim", "nazim", "nedim", "necdet", "nejat",
-  "nermin", "neset", "nevzat", "nihatcan", "nizam", "nuh", "nurettin", "nuri",
-  "nusret", "oguzalp", "okay", "olcay", "omur", "onal", "onurhan", "orçun",
-  "orkut", "osmanhan", "ozdemir", "ozkanhan", "polat", "raif", "rahmi", "rasim",
-  "recai", "remzi", "resat", "ridvan", "rifat", "rustem", "saadettin", "sabit",
-  "sadik", "saffet", "sahin", "sait", "sami", "samih", "sarp", "savas",
-  "seckin", "sedat", "sefer", "selahattin", "selimcan", "semih", "senol", "serhat",
-  "serpent", "sevket", "sezai", "sezgin", "sinanhan", "suha", "suleyman", "tahir",
-  "tahsin", "talat", "tamer", "tarikhan", "taylan", "tekin", "temel", "teoman",
-  "tolgahan", "toprak", "toygar", "tufan", "tugay", "tugrul", "tulay", "tunaer",
-  "tuncer", "turabi", "turan", "turgay", "turhan", "ufuk", "ulas", "umit",
-  "unal", "utkuhan", "vahap", "vehbi", "veysel", "volkanhan", "yahya", "yalcin",
-  "yaman", "yaser", "yavuzhan", "yekta", "yilmaz", "yunushan", "zaferhan", "zekeriya",
-  "Sahipkıran Timur", "trabzoonnnnn",
-  // Nadir nokta/yıldız/stil sahibi gerçekçi kullanıcı adları (~%8 oranında)
-  "BAŞQENTLİ0.6", "K*zılKurt", "Gölge*", "Alp.Han", "Yalnız*Efe", "Bozkır*Bey",
-  "Mert*K", "Tuna.K", "Börü*", "Aybars*", "Oğuz.Bey", "Timur*", "Selim.Han",
-  "Cenk*", "Arda*", "Ziya.Bey", "Burak*", "Poyraz*", "Yusuf*Han", "Emre.Tr",
-  "Kaan34", "Furkan61", "Ahmet06", "Mehmet35", "Ege.1903", "Kerem*Bjk",
+  "tarkan", "bamsi", "konuralp", "turgut", "meliksah", "karahan", "utku", "anil",
+  "ege", "emir", "yigit", "kerim", "berat", "ali", "can", "erhan",
+  "ercan", "alpay", "altan", "arman", "aybars", "berk", "berkant", "caglar",
+  "demir", "dogan", "efecan", "egemen", "ekrem", "ender", "engin", "eray",
+  "erkan", "erman", "erol", "ersin", "ferdi", "firat", "gokalp", "gorkem",
+  "guven", "haluk", "hamdi", "hayri", "hikmet", "huseyin", "ihsan", "ilhan",
+  "ilyas", "irfan", "iskender", "izzet", "kagan", "kamil", "kartal", "kayra",
+  "kenan", "kivanc", "korhan", "korkmaz", "korkut", "kudret", "kursat", "kutlu",
+  "mesut", "mikail", "mirac", "muhsin", "murathan", "musa", "muzaffer", "nadir",
+  "nedim", "necdet", "nevzat", "nizam", "nurettin", "nusret", "okay", "olcay",
+  "orçun", "polat", "rasim", "recai", "ridvan", "rifat", "rustem", "sadik",
+  "sahin", "sami", "sarp", "savas", "seckin", "sedat", "selimhan", "semih",
+  "serhat", "sinanhan", "suleyman", "tahir", "tamer", "taylan", "tekin", "teoman",
+  "toprak", "toygar", "tufan", "tugay", "tugrul", "turan", "turgay", "turhan",
+  "ufuk", "ulas", "umit", "unal", "veysel", "yahya", "yalcin", "yaman",
+  "yilmaz", "Sahipkıran Timur", "trabzoonnnnn", "Sultan Sancar", "Kılıçarslan",
+  "Ertuğrul", "Süleyman Şah", "Battal Gazi", "Çaka Bey", "Piri Reis", "Kürşad",
+  "Börü Han", "Bilge Kağan", "Tonyukuk", "Oğuz Kağan", "Attila", "Balamir",
+  // Çok az sayıda sade kadın ismi
+  "zeynep", "elif", "defne", "irem", "cemre", "melis", "selin",
 ];
 
-// Gerçek insan beyninden çıkmış doğal / absürt / esprili Türkçe trol nickler (robot kalıpları YOK!)
-const SEED_TROLL_NICKS: string[] = [
+// ~%20 Prenses / Anime / Stilize Oyuncu İsimleri (nadiren * veya nokta/rakam)
+const ANIME_STYLISH_POOL: string[] = [
+  "Prenses", "Prenses*", "AyPrensesi", "Kraliçe", "Prenses Naz", "KediKız",
+  "Mikasa", "ZeroTwo", "Nezuko", "Sakura", "Asuna", "Hinata", "Yor", "Nami",
+  "Robin", "Akame", "Tsunade", "Violet", "Rem", "MaiSakurajima",
+  "Levi", "Itachi", "Gojo", "Sasuke", "Naruto", "Goku", "Luffy", "Zoro",
+  "Eren", "Tanjiro", "Killua", "Kaneki", "Madara", "Sukuna", "Saitama",
+  "Kakashi", "Minato", "Shanks", "Ace", "Vegeta", "Gohan", "Inosuke",
+  "Zenitsu", "Giyu", "Rengoku", "Aizen", "Ichigo", "Ulquiorra", "Byakuya",
+  "Kenpachi", "Lelouch", "LightYagami", "Ryuk", "Alucard", "Guts", "Thorfinn",
+  "Baki", "Yujiro", "Hisoka", "Kurapika", "Chrollo", "RoyMustang", "EdwardElric",
+  "Spike", "Senku", "Asta", "Yuno", "Sukuna*", "Gojo*", "Itachi*", "Levi*",
+  "BAŞQENTLİ0.6", "K*zılKurt", "Gölge*", "Alp.Han", "Yalnız*Efe", "Bozkır*Bey",
+  "Mert*K", "Tuna.K", "Börü*", "Aybars*", "Oğuz.Bey", "Timur*", "Selim.Han",
+  "Cenk*", "Arda*", "Ziya.Bey", "Burak*", "Poyraz*", "Kaan34", "Furkan61",
+];
+
+// ~%45 Gerçekçi İnsan Beyni Trol / Espri / Sokak Nickleri
+const TROLL_POOL: string[] = [
+  "susçakarım",
+  "akın atma lan",
+  "hayırlısı be gülüm",
+  "abi 1 lira",
   "gel kuçu kuçu",
   "tak tak tak kapıda porro",
   "kızkaçıran",
@@ -123,7 +122,6 @@ const SEED_TROLL_NICKS: string[] = [
   "annem çağırıyor",
   "şarjım bitti",
   "uyumam lazım",
-  "hayırlısı be gülüm",
   "nerdesin aşkım",
   "prenses berkecan",
   "çaydanlık",
@@ -171,7 +169,6 @@ const SEED_TROLL_NICKS: string[] = [
   "dörtlüleri yak",
   "korna çalma",
   "sağa çek dayı",
-  "buzdolabı ışığı",
   "kettle yine bozuldu",
   "makarna haşlayan",
   "ketçap sık",
@@ -190,8 +187,6 @@ const SEED_TROLL_NICKS: string[] = [
   "lahmacun arası",
   "künefe fırında",
   "sütlaç yanmış",
-  "kaşarlı simit",
-  "açma peynirli",
   "menemen soğanlı",
   "soğansız yiyen",
   "karpuz kestim gel",
@@ -224,6 +219,8 @@ const SEED_TROLL_NICKS: string[] = [
   "fatura geldi",
   "internet kesik",
   "modem fişini çek",
+  "ping 999",
+  "fps 12",
   "dondu kaldı",
   "fare pili bitti",
   "kulaklık bozuk",
@@ -251,16 +248,12 @@ const SEED_TROLL_NICKS: string[] = [
   "tapu kadastro",
   "belediye çalışıyor",
   "yol çalışması var",
-  "kaldırım taşı",
   "radara yakalandık",
   "ehliyet ruhsat",
   "camı aç sıcak",
   "klima bozuk",
-  "gece lambası",
   "yorgan savaşı",
   "uyku tutmadı",
-  "sabah oldu be",
-  "günaydın gençler",
   "son bir el",
   "cidden yatıyorum",
   "annem fişi çekti",
@@ -272,7 +265,6 @@ const SEED_TROLL_NICKS: string[] = [
   "unuttum valla",
   "kafam karıştı",
   "hangisi ben",
-  "nereye gidiyoruz",
   "kim kazandı",
   "ben izliyorum",
   "seyirci kalmam",
@@ -281,8 +273,6 @@ const SEED_TROLL_NICKS: string[] = [
   "canın sağolsun",
   "hakkını helal et",
   "küsme hemen",
-  "şakacı çocuk",
-  "pro değilim ama",
   "yeni indirdim",
   "ilk oyunum",
   "nasıl oynanıyor",
@@ -291,17 +281,12 @@ const SEED_TROLL_NICKS: string[] = [
   "ben hallederim",
   "rahat ol",
   "kasma bu kadar",
-  "maksat muhabbet",
   "çay var mı",
   "demli olsun",
   "iki şekerli",
   "ince belli",
-  "kahveci güzeli",
   "okey dörtlüsü",
   "papaz kaçtı",
-  "kara bulut",
-  "yağmur yağıyor",
-  "gök gürlüyor",
   "kış geldi",
   "ayaz vurdu",
   "soğuk espri",
@@ -314,7 +299,6 @@ const SEED_TROLL_NICKS: string[] = [
   "hakem satılık",
   "penaltı değil",
   "sarı kart",
-  "meşale yakan",
   "davulcu vedat",
   "zurnacı kemal",
   "oyun bozan",
@@ -326,7 +310,6 @@ const SEED_TROLL_NICKS: string[] = [
   "kaleci değiş",
   "defans yapın",
   "kaleyi kilitle",
-  "sur ördüm",
   "duvar gibi adam",
   "deli dumrul*",
   "keloğlan",
@@ -338,12 +321,7 @@ const SEED_TROLL_NICKS: string[] = [
   "mahmut hoca",
   "gulyabani",
   "hınkır münkür",
-  "dracula*",
-  "kürşad*",
-  "tepegöz",
-  "deli yürek",
-  "polat*",
-  "çakır*",
+  "al bastı",
   "racon keser",
   "ismail abi",
   "erdal bakkal",
@@ -376,51 +354,17 @@ const SEED_TROLL_NICKS: string[] = [
   "bol sarımsaklı",
   "tuzsuz çekirdek",
   "kabuklu fıstık",
-  "maraş dondurması",
-  "izmir kumrusu",
-  "eskişehir çibörek",
-  "konya etliekmek",
-  "kayseri mantısı",
-  "sivas köftesi",
-  "erzurum cağ",
-  "hatay künefe",
-  "mersin tantuni",
-  "kars kaşarı",
-  "afyon sucuğu",
-  "van kahvaltısı",
-  "çorum leblebisi",
-  "amasya elması",
-  "denizli horozu",
-  "yozgat testi",
-  "aksaray malaklısı",
-  "karaman koyunu",
-  "ağrı dağı",
   "tencere yuvarlandı",
-  "kapak arayan",
   "süt dökmüş kedi",
   "kuyruğu dik tut",
-  "ağaçtan düşen",
   "armut piş ağzıma düş",
-  "taş yerinde ağır",
-  "damlaya damlaya",
-  "acele işe şeytan",
-  "erken kalkan yol alır",
-  "uzaktan davul sesi",
-  "komşunun tavuğu kaz",
-  "dereyi görmeden paça",
-  "minareyi çalan kılıf",
-  "sakla samanı",
-  "ateş düştüğü yeri",
   "bıçak kemiğe dayandı",
   "sabır taşı çatladı",
   "bardak taştı",
-  "ip koptu",
   "kafam attı",
-  "sinirlerim bozuk",
   "gülmekten öldüm",
   "karnıma ağrı girdi",
   "nefesim kesildi",
-  "soluklanayım bi",
   "su içip geliyom",
   "kapıyı çaldılar",
   "kurye geldi bekle",
@@ -428,7 +372,6 @@ const SEED_TROLL_NICKS: string[] = [
   "geldim devam",
   "hazırım bas",
   "başlat artık",
-  "kim bekliyo",
   "hadi seri",
   "uyudun mu kurucu",
   "elini çabuk tut",
@@ -444,162 +387,89 @@ const SEED_TROLL_NICKS: string[] = [
   "gözüm yok valla",
   "ben öylesine girdim",
   "vakit öldürmece",
-  "gece nöbeti",
   "vaktim bol",
   "işsizim bugün",
   "tatil modu",
-  "cumartesi akşamı",
   "pazar sendromu",
-  "pazartesi kaçışı",
   "kahve molası",
-  "sigara molası yok",
-  "temiz hava",
-  "yağmur kokusu",
-  "balkanlardan gelen",
-  "siberian soğuk",
-  "çöl sıcağı",
   "klima 16 derece",
   "battaniye altı",
   "yastık kavgası",
-  "horlama sesi",
-  "üst komşu yürüyor",
   "matkap sabah 8",
-  "inşaat başladı",
   "elektrik kesildi",
   "mum yaktık",
   "şarj yüzde 4",
-  "kablo kısa",
-  "priz uzak",
   "kanepe keyfi",
-  "halı deseni",
-  "çiçek sulayan",
   "kaktüs bakıcısı",
   "balığım boğuldu",
   "kaplumbağam kaçtı",
   "papağan küstü",
-  "muhabbet kuşu",
-  "kanarya sesi",
-  "kargalar güldü",
   "martıya simit",
   "vapurda çay",
-  "köprüde rüzgar",
   "trafik kilit",
   "metrobüste yer var",
   "koltuk kapmaca",
-  "en arka koltuk",
   "cam kenarı benim",
   "muavin bey su",
   "mola 15 dakika",
-  "tesislerde çay",
   "otobüs kalktı",
   "valiz kayboldu",
   "anahtar içeride",
   "kapıda kaldım",
-  "balkondan atladım",
   "yangın merdiveni",
   "komşudan tuz",
-  "bir fincan şeker",
-  "tabak boş dönmez",
-  "aşure günü",
-  "kısır partisi",
-  "altın günü",
   "misafir çocuğu",
-  "bilgisayara oturdu",
   "oyununu sildim",
-  "anne misafir gitti mi",
-  "odadan çıkamıyom",
-  "mutfağa sızma",
-  "gece baskını yapan",
   "terlik sesi geldi",
-  "yorganı çek kafana",
   "uyuyor numarası",
   "yakalandık be",
   "tüh be kardeşim",
   "şansa bak",
   "talihsizim ben",
   "kara kedi geçti",
-  "merdiven altından geç",
   "tuz döküldü",
   "ayna kırıldı",
   "yine sıfır çektik",
-  "iftara ne var",
-  "sahura kalktım",
-  "davulcu geçti",
   "bakkal defteri",
   "veresiye yaz abi",
-  "maaşı alınca öderim",
-  "aybaşında görüşürüz",
   "kredi kartı patladı",
   "ekstre geldi kaç",
   "vergi dairesi",
-  "e devlet şifresi",
   "sıra bende abi",
-  "banka sırası",
   "vezne 4 lütfen",
   "sistem çöktü",
   "yarın gelin",
   "öğle arası kapalı",
   "imza eksik",
   "fotokopi nerde",
-  "kimlik fotokopisi",
   "ikametgah lazım",
-  "vesikalık iki adet",
-  "arkadan öne bak",
-  "gözlük çıkar",
   "saçın kötü çıkmış",
-  "biyometrik reis",
-  "pasaport kuyruğu",
   "vize reddi yedim",
   "bilet yandı",
-  "erken rezervasyon",
-  "her şey dahil",
   "açık büfe canavarı",
-  "tatlı tabağı",
-  "havuz kenarı",
   "şezlong kavgası",
-  "güneş kremi sür",
   "amele yanığı",
   "denizanası çarptı",
-  "kramp girdi",
   "simitle yüzüyorum",
   "kolluk taktım",
   "dalga geldi kaç",
-  "kum kaçtı gözüme",
   "dondurma düştü",
   "külah kırıldı",
-  "mısır koçanı",
   "haşlanmış mısır",
   "midye dolma",
-  "bir limon daha",
-  "sıcak taş fırın",
-  "ekmek sırası",
   "ramazan pidesi",
-  "susamı döküldü",
-  "yumurtalı pide",
   "kavurmalı tost",
   "karışık kumru",
   "patso seven adam",
-  "sokak lezzetleri",
-  "gece kokoreççisi",
-  "çorba içelim gel",
   "kelle paça",
   "işkembe sarımsaklı",
   "mercimek candır",
-  "ezogelin kral",
-  "domates çorbası kaşar",
-  "turşu biberi",
-  "limonlu çay",
   "tarçınlı salep",
   "soğuk baklava",
-  "kaymaklı ekmek",
-  "trileçe karamelli",
-  "kazandibi dibi",
-  "keşkül bademli",
-  "supangle kaşık",
   "puding dibi sıyıran",
 ];
 
-function buildFilteredPool(items: string[], maxLen = 24): string[] {
+function cleanUnique(items: string[], maxLen = 24): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of items) {
@@ -615,12 +485,20 @@ function buildFilteredPool(items: string[], maxLen = 24): string[] {
   return out;
 }
 
-export const NORMAL_NICKNAMES: string[] = buildFilteredPool(SEED_NORMAL_NICKS);
-const normalSet = new Set(NORMAL_NICKNAMES.map((n) => n.toLocaleLowerCase("tr-TR")));
-export const TROLL_NICKNAMES: string[] = buildFilteredPool(SEED_TROLL_NICKS).filter(
-  (t) => !normalSet.has(t.toLocaleLowerCase("tr-TR")),
+export const NORMAL_NICKNAMES: string[] = cleanUnique(NORMAL_POOL);
+const normSet = new Set(NORMAL_NICKNAMES.map((n) => n.toLocaleLowerCase("tr-TR")));
+export const ANIME_STYLISH_NICKNAMES: string[] = cleanUnique(ANIME_STYLISH_POOL).filter(
+  (n) => !normSet.has(n.toLocaleLowerCase("tr-TR")),
 );
-export const AMBIENT_NICKNAMES: string[] = [...NORMAL_NICKNAMES, ...TROLL_NICKNAMES];
+const styleSet = new Set(ANIME_STYLISH_NICKNAMES.map((n) => n.toLocaleLowerCase("tr-TR")));
+export const TROLL_NICKNAMES: string[] = cleanUnique(TROLL_POOL).filter(
+  (n) => !normSet.has(n.toLocaleLowerCase("tr-TR")) && !styleSet.has(n.toLocaleLowerCase("tr-TR")),
+);
+export const AMBIENT_NICKNAMES: string[] = [
+  ...NORMAL_NICKNAMES,
+  ...ANIME_STYLISH_NICKNAMES,
+  ...TROLL_NICKNAMES,
+];
 
 export type AmbientStage = "early" | "mid" | "late" | "climax";
 export type AmbientBalanceTheme = "aggressive_clash" | "fortress_turtle" | "chaos_schemers" | "balanced_pro";
@@ -634,85 +512,128 @@ export interface AmbientPlayerSlot {
 
 export interface AmbientLobbyEntry extends PublicLobbySummary {
   isAmbient: true;
+  spectateLocked: boolean;
   stage: AmbientStage;
   matchRound: number;
   balanceTheme: AmbientBalanceTheme;
   players: AmbientPlayerSlot[];
 }
 
-const SERIOUS_TITLES = [
-  (host: string) => `${host}'ın Seferi`,
-  (host: string) => `${host} ile Kurultay`,
-  () => "ciddili masa gelin",
-  () => "4 kutsal hızlı oyun",
-  () => "sakin oynayın kavga yok",
-  () => "yeni başlayanlar gelebilir",
-  () => "bozkır kapışması",
-];
+/** Deterministik PRNG: Her 15 dakikalık zaman diliminde aynı stabil lobi listesini üretir. */
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return function rng() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
-const FUN_TITLES = [
-  () => "gece mesaisi 1 el",
-  () => "son el yatıcam",
-  () => "herkes akın atsın",
-  () => "çay koy geldim",
-  (host: string) => `${host} vs herkes`,
-  () => "sabahçı otağı",
-  () => "akın serbest ihanet serbest",
-  () => "1el atıp çıkıcam",
-];
+const BUCKET_MS = 15 * 60 * 1000; // Her 15 dakikada yavaş, gerçekçi değişim
 
-function randomCode(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let out = "";
-  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+export function getAmbientBucket(now = Date.now()): number {
+  return Math.floor(now / BUCKET_MS);
+}
+
+function getTimeAwareTitleCandidates(host: string, hour: number, cap: number, spectateLocked: boolean): string[] {
+  const universal: string[] = [
+    "deneme123",
+    "satranç mı oynuyonuz hızlı",
+    "gel 1 el",
+    "arkadaşlarla takılmaca",
+    "yeni geldim kural anlatın",
+    "hızlı el 25 sn",
+    "keyfine masa",
+    "bozkırda buluşma",
+    "4 kutsal kapmaca",
+    "çay içip oynuyoz",
+    "sakin akın yok",
+    "herkes serbest",
+    "gelin bekliyoz",
+    "rastgele açtım",
+    "2 el atıp çıkıcam",
+    "ciddi oynayan gelsin",
+    "troll serbest",
+    "usta kağanlar masası",
+    "bir el daha",
+    "bekleme yapma bas",
+    "kralına kapışma",
+    "deneme odası",
+    "kimse kaçmasın",
+    "sadece izlemeyin oynayın",
+    `${host}'ın Odası`,
+    `${host}'ın Seferi`,
+    `${host} vs Herkes`,
+    `${host} ile 1 El`,
+  ];
+
+  if (cap === 2) universal.push("1vs1 gel", "teke tek kapışma");
+  if (spectateLocked) universal.push("kapalı arkadaş grubu", "sadece tanıdıklar");
+
+  if (hour >= 22 || hour < 5) {
+    universal.push("gece mesaisi 1 el", "uyumayanlar gelsin", "gece nöbeti");
+  } else if (hour >= 6 && hour < 12) {
+    universal.push("sabah çayı 1 el", "kahvaltı sonrası sefer");
+  } else if (hour >= 17 && hour < 22) {
+    universal.push("akşam seferi", "iş çıkışı 1 el");
+  }
+  return universal;
+}
+
+function pickUniqueWithRng<T>(arr: readonly T[], count: number, rng: () => number): T[] {
+  const copy = [...arr];
+  const out: T[] = [];
+  const need = Math.min(count, copy.length);
+  for (let i = 0; i < need; i++) {
+    const idx = Math.floor(rng() * copy.length);
+    out.push(copy[idx]);
+    copy.splice(idx, 1);
+  }
   return out;
 }
 
-function pickUniqueItems<T>(arr: readonly T[], count: number): T[] {
-  const copy = [...arr];
-  const result: T[] = [];
-  const need = Math.min(count, copy.length);
-  for (let i = 0; i < need; i++) {
-    const idx = Math.floor(Math.random() * copy.length);
-    result.push(copy[idx]);
-    copy.splice(idx, 1);
-  }
-  return result;
-}
-
-function shuffleInPlace<T>(arr: T[]): T[] {
+function shuffleWithRng<T>(arr: T[], rng: () => number): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
 }
 
-function pickBalancedLobbyNicks(maxPlayers: number): { nicks: string[]; vibe: "serious" | "mostly_normal" | "mixed" | "fun" } {
-  const roll = Math.random();
-  let vibe: "serious" | "mostly_normal" | "mixed" | "fun";
-  let trollCount = 0;
+/** Hedef oranlar: ~%45 trol, ~%35 normal/komutan, ~%20 anime/prenses/stil */
+function pickHumanMixNicks(maxPlayers: number, usedNames: Set<string>, rng: () => number): string[] {
+  const chosen: string[] = [];
 
-  if (roll < 0.28) {
-    vibe = "serious";
-    trollCount = 0;
-  } else if (roll < 0.65) {
-    vibe = "mostly_normal";
-    trollCount = 1;
-  } else if (roll < 0.88) {
-    vibe = "mixed";
-    trollCount = Math.max(1, Math.floor(maxPlayers / 2));
-  } else {
-    vibe = "fun";
-    trollCount = maxPlayers >= 3 ? maxPlayers - 1 : maxPlayers;
+  const drawFrom = (pool: string[]): string => {
+    for (let tries = 0; tries < 25; tries++) {
+      const candidate = pool[Math.floor(rng() * pool.length)];
+      if (candidate && !usedNames.has(candidate)) {
+        usedNames.add(candidate);
+        return candidate;
+      }
+    }
+    const fallback = NORMAL_NICKNAMES.find((n) => !usedNames.has(n)) ?? `kagan${usedNames.size}`;
+    usedNames.add(fallback);
+    return fallback;
+  };
+
+  // Odaların bir kısmı ciddi normal, çoğu karma (%45 trol + %35 normal + %20 anime/prenses)
+  const roomTypeRoll = rng();
+  for (let i = 0; i < maxPlayers; i++) {
+    const r = rng();
+    if (roomTypeRoll < 0.22) {
+      // Ciddi normal + bazen 1 anime
+      chosen.push(drawFrom(r < 0.8 ? NORMAL_POOL : ANIME_STYLISH_POOL));
+    } else {
+      if (r < 0.45) chosen.push(drawFrom(TROLL_NICKNAMES));
+      else if (r < 0.8) chosen.push(drawFrom(NORMAL_NICKNAMES));
+      else chosen.push(drawFrom(ANIME_STYLISH_NICKNAMES));
+    }
   }
 
-  const normalCount = Math.max(0, maxPlayers - trollCount);
-  const pickedNormal = pickUniqueItems(NORMAL_NICKNAMES, normalCount);
-  const pickedTroll = pickUniqueItems(TROLL_NICKNAMES, trollCount);
-  const nicks = shuffleInPlace([...pickedNormal, ...pickedTroll]);
-
-  return { nicks, vibe };
+  return shuffleWithRng(chosen, rng);
 }
 
 const THEME_DOCTRINES: Record<AmbientBalanceTheme, AiDoctrine[]> = {
@@ -722,7 +643,7 @@ const THEME_DOCTRINES: Record<AmbientBalanceTheme, AiDoctrine[]> = {
   balanced_pro: ["master_strategist", "fortress_master", "ultra_aggressive", "machiavellian", "otk_hoarder"],
 };
 
-function pickProfilesByTheme(theme: AmbientBalanceTheme, count: number): AiProfile[] {
+function pickProfilesByTheme(theme: AmbientBalanceTheme, count: number, rng: () => number): AiProfile[] {
   const wantedDoctrines = THEME_DOCTRINES[theme];
   const chosen: AiProfile[] = [];
   const usedIds = new Set<string>();
@@ -731,118 +652,109 @@ function pickProfilesByTheme(theme: AmbientBalanceTheme, count: number): AiProfi
     const doc = wantedDoctrines[i % wantedDoctrines.length];
     const candidates = AI_ROSTER.filter((p) => p.doctrine === doc && !usedIds.has(p.id));
     const pool = candidates.length > 0 ? candidates : AI_ROSTER.filter((p) => !usedIds.has(p.id));
-    const pick = pool[Math.floor(Math.random() * pool.length)] ?? AI_ROSTER[i % AI_ROSTER.length];
+    const pick = pool[Math.floor(rng() * pool.length)] ?? AI_ROSTER[i % AI_ROSTER.length];
     usedIds.add(pick.id);
     chosen.push(pick);
   }
   return chosen;
 }
 
-export function createOneAmbientLobby(forceCap?: 2 | 3 | 4 | 5, forceStage?: AmbientStage): AmbientLobbyEntry {
-  const capRoll = Math.random();
-  const maxPlayers: 2 | 3 | 4 | 5 =
-    forceCap ?? (capRoll < 0.2 ? 2 : capRoll < 0.45 ? 3 : capRoll < 0.85 ? 4 : 5);
-
-  const stageRoll = Math.random();
-  const stage: AmbientStage =
-    forceStage ?? (stageRoll < 0.25 ? "early" : stageRoll < 0.6 ? "mid" : stageRoll < 0.85 ? "late" : "climax");
-
-  const matchRound =
-    stage === "early"
-      ? 3 + Math.floor(Math.random() * 3)
-      : stage === "mid"
-        ? 7 + Math.floor(Math.random() * 6)
-        : stage === "late"
-          ? 13 + Math.floor(Math.random() * 5)
-          : 18 + Math.floor(Math.random() * 6);
-
-  const themes: AmbientBalanceTheme[] = ["aggressive_clash", "fortress_turtle", "chaos_schemers", "balanced_pro"];
-  const balanceTheme = themes[Math.floor(Math.random() * themes.length)];
-
-  const { nicks, vibe } = pickBalancedLobbyNicks(maxPlayers);
-  const avatars = pickUniqueItems(TURKISH_AVATARS, maxPlayers);
-  const profiles = pickProfilesByTheme(balanceTheme, maxPlayers);
-
-  const seatIndices =
-    maxPlayers === 2
-      ? [0, 3]
-      : maxPlayers === 3
-        ? [0, 1, 3]
-        : maxPlayers === 4
-          ? [0, 1, 2, 3]
-          : [0, 1, 2, 3, 4];
-
-  const players: AmbientPlayerSlot[] = seatIndices.map((seat, i) => ({
-    seat,
-    name: nicks[i] || `Kağan${seat}`,
-    avatarId: avatars[i]?.id ?? "boru-han",
-    aiProfileId: profiles[i]?.id ?? "boru-han",
-  }));
-
-  const hostName = players[0].name;
-  const titlePool = vibe === "serious" || vibe === "mostly_normal" ? SERIOUS_TITLES : FUN_TITLES;
-  const titleFn = titlePool[Math.floor(Math.random() * titlePool.length)];
-
-  return {
-    code: randomCode(),
-    title: titleFn(hostName),
-    hostName,
-    mode: "normal",
-    isPublic: true,
-    fillWithAi: false,
-    playerCount: maxPlayers,
-    maxPlayers,
-    started: true,
-    spectatorCount: Math.floor(Math.random() * 4),
-    createdAt: Date.now() - matchRound * 45_000,
-    isAmbient: true,
-    stage,
-    matchRound,
-    balanceTheme,
-    players,
-  };
+function randomCodeWithRng(rng: () => number): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 6; i++) out += chars[Math.floor(rng() * chars.length)];
+  return out;
 }
 
 /**
- * Her zaman 3–11 (çoğunlukla 7–9) arası farklı maç aşamalarında (erken/orta/kızışmış/final) lobiler üretir.
- * Tamamen istemci tarafındadır, Railway sunucusunda sıfır yük oluşturur.
+ * Her zaman saate uygun özgün başlıklarla 7–10 (bazen ±1) arası stabil lobi üretir.
+ * Aynı sayfada aynı oda adı asla iki kez çıkmaz; 2-3 oda izlemeye kapalı (🔒) görünür.
  */
-export function refreshAmbientLobbies(prev: AmbientLobbyEntry[]): AmbientLobbyEntry[] {
-  if (prev.length === 0) {
-    const initialCount = 7 + Math.floor(Math.random() * 3); // 7..9
-    const presetCaps: Array<2 | 3 | 4 | 5> = [4, 4, 3, 2, 4, 5, 3, 4, 2, 4, 5];
-    const presetStages: AmbientStage[] = ["climax", "mid", "early", "late", "mid", "climax", "early", "late", "mid"];
-    return Array.from({ length: initialCount }, (_, i) =>
-      createOneAmbientLobby(presetCaps[i % presetCaps.length], presetStages[i % presetStages.length]),
-    );
+export function generateStableAmbientLobbies(now = Date.now()): AmbientLobbyEntry[] {
+  const bucket = getAmbientBucket(now);
+  const hour = new Date(now).getHours();
+  const rng = mulberry32(bucket * 2654435761);
+
+  // Zaman penceresine göre yavaş dalgalanan lobi sayısı (7..10 arası, nadir 6 veya 11)
+  const countTable = [8, 9, 7, 8, 10, 9, 7, 8, 6, 9, 8, 10];
+  const totalCount = countTable[bucket % countTable.length];
+
+  // Her listede 2 veya 3 oda izlemeye kapalı ("Kapalı Oda")
+  const lockedCount = totalCount >= 9 ? 3 : 2;
+  const lockedIndices = new Set<number>();
+  while (lockedIndices.size < lockedCount) {
+    lockedIndices.add(Math.floor(rng() * totalCount));
   }
 
-  const r = Math.random();
-  const targetCount =
-    r < 0.12 ? 3 + Math.floor(Math.random() * 3) : r < 0.85 ? 7 + Math.floor(Math.random() * 3) : 9 + Math.floor(Math.random() * 3);
+  const presetCaps: Array<2 | 3 | 4 | 5> = [4, 4, 3, 2, 4, 5, 3, 4, 2, 4, 5];
+  const presetStages: AmbientStage[] = ["climax", "mid", "early", "late", "mid", "climax", "early", "late", "mid", "late"];
+  const themes: AmbientBalanceTheme[] = ["aggressive_clash", "fortress_turtle", "chaos_schemers", "balanced_pro"];
 
-  const next = [...prev];
-  if (next.length > 0 && Math.random() < 0.55) {
-    const dropIdx = Math.floor(Math.random() * next.length);
-    next.splice(dropIdx, 1);
-  }
-  while (next.length < targetCount) {
-    next.push(createOneAmbientLobby());
-  }
-  while (next.length > targetCount && next.length > 3) {
-    const dropIdx = Math.floor(Math.random() * next.length);
-    next.splice(dropIdx, 1);
+  const usedTitles = new Set<string>();
+  const usedNames = new Set<string>();
+  const entries: AmbientLobbyEntry[] = [];
+
+  for (let i = 0; i < totalCount; i++) {
+    const cap = presetCaps[(i + bucket) % presetCaps.length];
+    const stage = presetStages[(i + bucket * 3) % presetStages.length];
+    const balanceTheme = themes[Math.floor(rng() * themes.length)];
+    const matchRound =
+      stage === "early"
+        ? 3 + Math.floor(rng() * 3)
+        : stage === "mid"
+          ? 7 + Math.floor(rng() * 6)
+          : stage === "late"
+            ? 13 + Math.floor(rng() * 5)
+            : 18 + Math.floor(rng() * 6);
+
+    const nicks = pickHumanMixNicks(cap, usedNames, rng);
+    const avatars = pickUniqueWithRng(TURKISH_AVATARS, cap, rng);
+    const profiles = pickProfilesByTheme(balanceTheme, cap, rng);
+
+    const seatIndices =
+      cap === 2 ? [0, 3] : cap === 3 ? [0, 1, 3] : cap === 4 ? [0, 1, 2, 3] : [0, 1, 2, 3, 4];
+
+    const players: AmbientPlayerSlot[] = seatIndices.map((seat, idx) => ({
+      seat,
+      name: nicks[idx] || `kağan${seat}`,
+      avatarId: avatars[idx]?.id ?? "boru-han",
+      aiProfileId: profiles[idx]?.id ?? "boru-han",
+    }));
+
+    const hostName = players[0].name;
+    const spectateLocked = lockedIndices.has(i);
+    const candidates = shuffleWithRng(getTimeAwareTitleCandidates(hostName, hour, cap, spectateLocked), rng);
+    let pickedTitle = candidates.find((t) => !usedTitles.has(t.toLocaleLowerCase("tr-TR")));
+    if (!pickedTitle) pickedTitle = `${hostName} Masası #${i + 1}`;
+    usedTitles.add(pickedTitle.toLocaleLowerCase("tr-TR"));
+
+    entries.push({
+      code: randomCodeWithRng(rng),
+      title: pickedTitle,
+      hostName,
+      mode: "normal",
+      isPublic: true,
+      fillWithAi: false,
+      playerCount: cap,
+      maxPlayers: cap,
+      started: true,
+      spectatorCount: spectateLocked ? 0 : Math.floor(rng() * 4),
+      createdAt: bucket * BUCKET_MS - matchRound * 42_000,
+      isAmbient: true,
+      spectateLocked,
+      stage,
+      matchRound,
+      balanceTheme,
+      players,
+    });
   }
 
-  return next.map((item) =>
-    Math.random() < 0.35
-      ? {
-          ...item,
-          matchRound: item.matchRound + (Math.random() < 0.6 ? 1 : 0),
-          spectatorCount: Math.max(0, Math.min(5, (item.spectatorCount ?? 0) + (Math.random() < 0.5 ? 1 : -1))),
-        }
-      : item,
-  );
+  return entries;
+}
+
+/** Geriye dönük sarmalayıcı: sayfa içinde sadece zaman dilimi değişince güncellenir, zıplamaz. */
+export function refreshAmbientLobbies(_prev: AmbientLobbyEntry[]): AmbientLobbyEntry[] {
+  return generateStableAmbientLobbies(Date.now());
 }
 
 /**
@@ -861,12 +773,12 @@ export function applyAmbientMatchStageSnapshot(
   turn: number;
   logs: string[];
 } {
+  const rng = () => Math.random();
   const activeSeats = ambient.players.map((p) => p.seat);
   const holySet = new Set(holy);
-  const normalPool = shuffleInPlace(cityIds.filter((id) => !holySet.has(id)));
-  const holyPool = shuffleInPlace([...holy]);
+  const normalPool = shuffleWithRng(cityIds.filter((id) => !holySet.has(id)), rng);
+  const holyPool = shuffleWithRng([...holy], rng);
 
-  // 1. Her aktif oyuncuya aşamasına göre 2-5 arası gerçek kart dağıt ve tahtaya yay
   for (const seat of activeSeats) {
     const p = players[seat];
     if (!p) continue;
@@ -889,7 +801,6 @@ export function applyAmbientMatchStageSnapshot(
     }
   }
 
-  // 2. Kutsal Şehirleri ve normal şehirleri maç safhasına göre dağıt (asla 4'e tamamlayıp bitmiş oyun yaratma)
   const assignHoly = (seat: number, count: number, fortify: boolean) => {
     for (let c = 0; c < count; c++) {
       const cid = holyPool.pop();
@@ -905,13 +816,11 @@ export function applyAmbientMatchStageSnapshot(
     }
   };
 
-  const shuffledSeats = shuffleInPlace([...activeSeats]);
+  const shuffledSeats = shuffleWithRng([...activeSeats], rng);
   if (ambient.stage === "early") {
-    if (shuffledSeats[0] !== undefined && Math.random() < 0.65) {
-      assignHoly(shuffledSeats[0], 1, false);
-    }
+    if (shuffledSeats[0] !== undefined && Math.random() < 0.65) assignHoly(shuffledSeats[0], 1, false);
     for (const s of shuffledSeats) {
-      const nCount = 1 + Math.floor(Math.random() * 2); // 1-2 normal şehir
+      const nCount = 1 + Math.floor(Math.random() * 2);
       for (let i = 0; i < nCount; i++) {
         const nid = normalPool.pop();
         if (nid !== undefined) owners[nid].owner = s;
@@ -935,7 +844,6 @@ export function applyAmbientMatchStageSnapshot(
       }
     }
   } else if (ambient.stage === "late") {
-    // Örn: 2 oyuncu 2-3 kutsal şehirde yarışıyor
     assignHoly(shuffledSeats[0], 3, true);
     if (shuffledSeats[1] !== undefined) assignHoly(shuffledSeats[1], 2 + (Math.random() < 0.45 ? 1 : 0), true);
     if (shuffledSeats[2] !== undefined) assignHoly(shuffledSeats[2], 1, false);
@@ -953,7 +861,6 @@ export function applyAmbientMatchStageSnapshot(
       }
     }
   } else {
-    // Climax: 1-2 tur içinde bitmek üzere! 1 veya 2 oyuncu 3/4 Kutsal Şehir eşiğinde
     assignHoly(shuffledSeats[0], 3, true);
     if (shuffledSeats[1] !== undefined) {
       assignHoly(shuffledSeats[1], activeSeats.length >= 3 && Math.random() < 0.6 ? 3 : 2, true);
@@ -974,7 +881,6 @@ export function applyAmbientMatchStageSnapshot(
     }
   }
 
-  // 3. Gerçekçi önceki Vakayiname geçmişi üret
   const logs: string[] = [];
   const cityListOwned = cityIds.filter((id) => owners[id].owner !== null);
   for (let i = 0; i < Math.min(6, cityListOwned.length); i++) {
@@ -990,11 +896,11 @@ export function applyAmbientMatchStageSnapshot(
   }
   const randSeat = activeSeats[Math.floor(Math.random() * activeSeats.length)];
   const randName = players[randSeat]?.name ?? "Kağan";
-  if (ambient.stage === "climax" || ambient.stage === "late") {
-    logs.unshift(`⚔️ ${randName} son hamlelerle 4 Kutsal Şehir hedefine iyice yaklaştı!`);
-  } else {
-    logs.unshift(`🎲 ${randName} yeni hamle için zar sırasına geçti (Tur ${ambient.matchRound}).`);
-  }
+  logs.unshift(
+    ambient.stage === "climax" || ambient.stage === "late"
+      ? `⚔️ ${randName} son hamlelerle 4 Kutsal Şehir hedefine iyice yaklaştı!`
+      : `🎲 ${randName} yeni hamle için zar sırasına geçti (Tur ${ambient.matchRound}).`,
+  );
 
   const bankPool =
     ambient.stage === "early"

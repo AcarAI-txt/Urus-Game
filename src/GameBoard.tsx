@@ -8949,7 +8949,7 @@ export function GameBoard() {
     if (!showHome || roomInfo) return;
     const tid = window.setInterval(() => {
       setAmbientLobbies((prev) => refreshAmbientLobbies(prev));
-    }, 30000);
+    }, 60000);
     return () => window.clearInterval(tid);
   }, [showHome, roomInfo]);
 
@@ -9457,6 +9457,7 @@ export function GameBoard() {
   async function handleSpectateRoom(code: string) {
     const ambientMatch = ambientLobbies.find((a) => a.code === code);
     if (ambientMatch) {
+      if (ambientMatch.spectateLocked) return;
       startAmbientSpectate(ambientMatch);
       return;
     }

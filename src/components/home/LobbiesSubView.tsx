@@ -144,6 +144,7 @@ export function LobbiesSubView({
                 const maxP = item.maxPlayers || 4;
                 const isRanked = item.mode === "ranked";
                 const isAiSupported = !isRanked && item.fillWithAi;
+                const isSpectateLocked = Boolean("spectateLocked" in item && item.spectateLocked);
                 return (
                   <article
                     key={item.code}
@@ -165,14 +166,18 @@ export function LobbiesSubView({
                         >
                           {isRanked ? "Dereceli" : isAiSupported ? "YZ Destekli" : "Normal"}
                         </span>
-                        {item.started && (
+                        {item.started && isSpectateLocked ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-stone-700 bg-stone-800/80 px-2 py-0.5 text-[10px] font-semibold text-stone-400">
+                            <Lock className="h-2.5 w-2.5" /> İzleme Kapalı
+                          </span>
+                        ) : item.started ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-950/75 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
                             Canlı
                             {"matchRound" in item && typeof item.matchRound === "number" ? ` · Tur ${item.matchRound}` : ""}
                             {(item.spectatorCount ?? 0) > 0 ? ` · ${item.spectatorCount}` : ""}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-stone-400">
                         <span className="truncate">Kurucu: <strong className="text-stone-300">{item.hostName}</strong></span>
@@ -183,7 +188,17 @@ export function LobbiesSubView({
                       </div>
                     </div>
 
-                    {item.started ? (
+                    {item.started && isSpectateLocked ? (
+                      <button
+                        type="button"
+                        disabled
+                        aria-disabled="true"
+                        className="flex shrink-0 cursor-not-allowed items-center gap-1 rounded-lg border border-stone-700/80 bg-stone-900/90 px-3 py-2 font-cinzel text-[11px] font-bold text-stone-500"
+                        title="Bu oda izlemeye kapalıdır"
+                      >
+                        <Lock className="h-3.5 w-3.5" /> KAPALI
+                      </button>
+                    ) : item.started ? (
                       <button
                         type="button"
                         disabled={connecting || !onSpectateRoom}

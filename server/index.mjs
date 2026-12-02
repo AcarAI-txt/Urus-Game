@@ -25,6 +25,107 @@ const MIME_TYPES = {
 const PORT = Number(process.env.PORT || 3001);
 const DISCONNECT_GRACE_MS = 2 * 60 * 1000; // 2 dakika baglanti bekleme suresi
 const EMPTY_STARTED_ROOM_TTL_MS = 15 * 60 * 1000; // Tum oyuncular cikarsa baslamis oda 15 dk saklanir
+const FEEDBACK_TARGET_EMAIL = "urusmail9@gmail.com";
+const FEEDBACK_LOG_PATH = path.join(__dirname, "feedback.jsonl");
+const lastFeedbackByIp = new Map();
+
+function readJsonBody(req, maxBytes = 8192) {
+  return new Promise((resolve, reject) => {
+    let raw = "";
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error("Payload too large"));
+        req.destroy();
+        return;
+      }
+      raw += chunk.toString("utf8");
+    });
+    req.on("end", () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error("Invalid JSON"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+async function relayFeedbackEmail({ senderName, category, message, contact }) {
+  const cleanName = String(senderName || "İsimsiz Kağan").slice(0, 40);
+  const cleanCat = String(category || "Genel").slice(0, 40);
+  const cleanMsg = String(message || "").trim().slice(0, 1800);
+  const cleanContact = String(contact || "").trim().slice(0, 80);
+
+  try {
+    fs.appendFileSync(
+      FEEDBACK_LOG_PATH,
+      `${JSON.stringify({ at: new Date().toISOString(), senderName: cleanName, category: cleanCat, contact: cleanContact, message: cleanMsg })}\n`,
+    );
+  } catch (err) {
+    console.warn("[FEEDBACK] File log error:", err?.message || err);
+  }
+  console.info(`[FEEDBACK] ${cleanCat} | ${cleanName} (${cleanContact || "no-contact"}): ${cleanMsg}`);
+
+  const subject = `[URUŞ Geri Bildirim - ${cleanCat}] ${cleanName}`;
+  const fullBody = `Gönderen: ${cleanName}\nKategori: ${cleanCat}\nİletişim: ${cleanContact || "Belirtilmedi"}\nTarih: ${new Date().toISOString()}\n\nMesaj:\n${cleanMsg}`;
+
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM || "URUŞ <onboarding@resend.dev>",
+          to: [FEEDBACK_TARGET_EMAIL],
+          subject,
+          text: fullBody,
+        }),
+      });
+      if (r.ok) return { relayed: true, provider: "resend" };
+    } catch (err) {
+      console.warn("[FEEDBACK] Resend error:", err?.message || err);
+    }
+  }
+
+  try {
+    const r = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(FEEDBACK_TARGET_EMAIL)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Origin: "https://urustr.com",
+        Referer: "https://urustr.com/",
+      },
+      body: JSON.stringify({
+        name: cleanName,
+        email: cleanContact || "noreply@urustr.com",
+        _subject: subject,
+        category: cleanCat,
+        message: fullBody,
+        _captcha: "false",
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok && (data.success === "true" || data.success === true)) {
+      return { relayed: true, provider: "formsubmit" };
+    }
+    const msgLower = String(data?.message || "").toLowerCase();
+    return {
+      relayed: false,
+      needsActivation: msgLower.includes("activate") || msgLower.includes("confirm"),
+      providerMessage: String(data?.message || ""),
+    };
+  } catch (err) {
+    console.warn("[FEEDBACK] FormSubmit error:", err?.message || err);
+    return { relayed: false };
+  }
+}
 
 const CHAR_MAP = {
   ç: "c",
@@ -506,8 +607,10 @@ function handleSocketDisconnect(ws) {
   broadcastRoom(room);
 }
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
@@ -516,6 +619,12 @@ const server = http.createServer((req, res) => {
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = reqUrl.pathname;
+
+  if (req.method === "OPTIONS") {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
 
   if (pathname === "/health") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
@@ -526,6 +635,38 @@ const server = http.createServer((req, res) => {
   if (pathname === "/api/lobbies") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ ok: true, rooms: listPublicLobbies() }));
+    return;
+  }
+
+  if (pathname === "/api/feedback" && req.method === "POST") {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+    const now = Date.now();
+    if (now - (lastFeedbackByIp.get(ip) || 0) < 10_000) {
+      res.writeHead(429, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: "Lütfen birkaç saniye bekleyip tekrar gönderin." }));
+      return;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const msg = String(body?.message || "").trim();
+      if (msg.length < 5) {
+        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: false, error: "Lütfen en az 5 karakter mesaj yazın." }));
+        return;
+      }
+      lastFeedbackByIp.set(ip, now);
+      const relay = await relayFeedbackEmail({
+        senderName: body?.senderName,
+        category: body?.category,
+        message: msg,
+        contact: body?.contact,
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: true, ...relay }));
+    } catch {
+      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: "Geçersiz geri bildirim verisi." }));
+    }
     return;
   }
 

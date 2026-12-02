@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Layers, Lock, LogOut, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, Bot, Layers, Lock, LogOut, MessageSquarePlus, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
 import { AI_ROSTER } from "../aiEngine";
 import { getAvatarById } from "../avatarsData";
 import { validatePlayerName } from "../nameFilter";
@@ -7,7 +7,7 @@ import { readLocalStats } from "../playerStats";
 import { getAudioPrefs, type AudioPrefs } from "../sound";
 import type { GameMode, PublicLobbySummary, RoomInfo } from "../multiplayer";
 import { AvatarPickerModal } from "./AvatarPickerModal";
-import { ModalShell, ProfileModal, SettingsModal } from "./home/HomeModals";
+import { FeedbackModal, ModalShell, ProfileModal, SettingsModal } from "./home/HomeModals";
 import { LobbiesSubView } from "./home/LobbiesSubView";
 import { AiKurultaySubView, QuickMatchSubView, ShopLockedContent } from "./home/ModeSubViews";
 import { WaitingRoomView } from "./home/WaitingRoomView";
@@ -88,6 +88,7 @@ export function HomeScreen({
   const [name, setName] = useState(initialName || "Bilge Kağan");
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [infoPopup, setInfoPopup] = useState<InfoModalKind>(null);
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() => getAudioPrefs());
@@ -232,6 +233,16 @@ export function HomeScreen({
                 <span className="hidden sm:inline">Katalog</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowFeedbackModal(true)}
+              className="press-feedback flex h-10 items-center gap-1.5 rounded-xl border border-amber-500/35 bg-stone-900/90 px-2.5 font-cinzel text-xs font-semibold text-amber-200 hover:border-amber-400"
+              title="Hata bildir veya fikir yolla"
+            >
+              <MessageSquarePlus className="h-4 w-4 text-amber-300" />
+              <span className="hidden lg:inline">Geri Bildirim</span>
+            </button>
 
             <button
               type="button"
@@ -458,6 +469,9 @@ export function HomeScreen({
             <button type="button" onClick={() => setInfoPopup("shop")} className="hover:text-amber-300">
               Bozkır Pazarı
             </button>
+            <button type="button" onClick={() => setShowFeedbackModal(true)} className="font-semibold text-amber-300 hover:text-amber-200">
+              Geri Bildirim Yolla
+            </button>
           </div>
         </footer>
       </div>
@@ -481,6 +495,14 @@ export function HomeScreen({
           onChangeWsUrl={onChangeWsUrl}
           onReconnect={onRefreshLobbies}
           onClose={() => setShowSettingsModal(false)}
+        />
+      )}
+
+      {showFeedbackModal && (
+        <FeedbackModal
+          defaultName={nameCheck.ok ? nameCheck.name : name}
+          wsUrl={wsUrl}
+          onClose={() => setShowFeedbackModal(false)}
         />
       )}
 

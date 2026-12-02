@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Award, Dices, Flame, Globe, RefreshCw, ShieldAlert, Sparkles, Star, Trophy, Volume2, VolumeX, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Award, CheckCircle2, Dices, Flame, Globe, Mail, RefreshCw, Send, ShieldAlert, Sparkles, Star, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { getAvatarById } from "../../avatarsData";
 import { cardById } from "../../cardsData";
 import { pickRandomKhanName, validatePlayerName } from "../../nameFilter";
@@ -271,6 +271,185 @@ export function SettingsModal({
           </button>
         </section>
       </div>
+    </ModalShell>
+  );
+}
+
+function resolveFeedbackEndpoint(wsUrl: string): string {
+  if (typeof window !== "undefined" && window.location.protocol.startsWith("http") && !window.location.hostname.includes("localhost")) {
+    return "/api/feedback";
+  }
+  try {
+    const u = new URL(wsUrl);
+    const proto = u.protocol === "wss:" ? "https:" : "http:";
+    return `${proto}//${u.host}/api/feedback`;
+  } catch {
+    return "/api/feedback";
+  }
+}
+
+export function FeedbackModal({
+  defaultName,
+  wsUrl,
+  onClose,
+}: {
+  defaultName: string;
+  wsUrl: string;
+  onClose: () => void;
+}) {
+  const [category, setCategory] = useState<"Hata" | "Öneri" | "Diğer">("Öneri");
+  const [senderName, setSenderName] = useState(defaultName || "Kağan");
+  const [contact, setContact] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanMsg = message.trim();
+    if (cleanMsg.length < 5) {
+      setStatusMsg({ ok: false, text: "Lütfen en az 5 karakter mesaj yazın." });
+      return;
+    }
+    setSending(true);
+    setStatusMsg(null);
+    try {
+      const endpoint = resolveFeedbackEndpoint(wsUrl);
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          senderName: senderName.trim() || "İsimsiz Kağan",
+          category,
+          contact: contact.trim(),
+          message: cleanMsg,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        relayed?: boolean;
+        needsActivation?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setStatusMsg({ ok: false, text: data.error || "Gönderilemedi. Doğrudan e-posta deneyebilirsiniz." });
+      } else if (data.relayed) {
+        setMessage("");
+        setStatusMsg({ ok: true, text: "Geri bildiriminiz urusmail9@gmail.com adresine iletildi!" });
+      } else if (data.needsActivation) {
+        setMessage("");
+        setStatusMsg({
+          ok: true,
+          text: "Mesajınız sunucuya kaydedildi; ilk kurulum için urusmail9@gmail.com kutusuna gelen doğrulama onaylandığında maile düşecektir.",
+        });
+      } else {
+        setMessage("");
+        setStatusMsg({ ok: true, text: "Mesajınız başarıyla alındı ve kaydedildi. Teşekkürler!" });
+      }
+    } catch {
+      setStatusMsg({ ok: false, text: "Sunucuya ulaşılamadı. Aşağıdaki doğrudan e-posta bağlantısını kullanabilirsiniz." });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <ModalShell title="Geri Bildirim Yolla" onClose={onClose}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+        <p className="text-[11px] leading-relaxed text-stone-400">
+          Oyunla ilgili hata, öneri veya görüşlerinizi yazın; mesajınız doğrudan geliştiriciye (<strong className="text-amber-200">urusmail9@gmail.com</strong>) iletilsin.
+        </p>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          {(["Öneri", "Hata", "Diğer"] as const).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={`press-feedback rounded-lg border py-2 font-cinzel text-xs font-bold ${
+                category === cat
+                  ? "border-amber-400 bg-amber-950/65 text-amber-200"
+                  : "border-stone-800 bg-stone-900 text-stone-400"
+              }`}
+            >
+              {cat === "Hata" ? "Hata Bildir" : cat === "Öneri" ? "Öneri / Fikir" : "Diğer"}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block font-cinzel text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+              Adın / Nickin
+            </label>
+            <input
+              type="text"
+              maxLength={32}
+              value={senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              placeholder="Takma adın"
+              className="w-full rounded-lg border border-stone-700 bg-stone-900 px-3 py-2 text-xs text-amber-100 focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-cinzel text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+              E-posta (Opsiyonel)
+            </label>
+            <input
+              type="text"
+              maxLength={64}
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              placeholder="Dönüş için e-posta"
+              className="w-full rounded-lg border border-stone-700 bg-stone-900 px-3 py-2 text-xs text-amber-100 focus:border-amber-400 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block font-cinzel text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+            Mesajın
+          </label>
+          <textarea
+            rows={4}
+            maxLength={1500}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Fikrini, gördüğün bir hatayı veya eklenmesini istediğin özelliği yaz..."
+            className="w-full resize-none rounded-lg border border-amber-600/45 bg-stone-900 px-3 py-2.5 text-xs leading-relaxed text-amber-100 placeholder-stone-500 focus:border-amber-400 focus:outline-none"
+          />
+          <div className="mt-0.5 text-right text-[10px] text-stone-500">{message.length}/1500</div>
+        </div>
+
+        {statusMsg && (
+          <div
+            className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
+              statusMsg.ok
+                ? "border-emerald-500/50 bg-emerald-950/60 text-emerald-200"
+                : "border-rose-500/60 bg-rose-950/60 text-rose-200"
+            }`}
+          >
+            {statusMsg.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />}
+            <span>{statusMsg.text}</span>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={sending || message.trim().length < 5}
+          className="amber-gradient-btn press-feedback flex items-center justify-center gap-2 rounded-xl py-2.5 font-cinzel text-sm font-bold tracking-wider text-black shadow-lg disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <Send className="h-4 w-4" />
+          {sending ? "GÖNDERİLİYOR..." : "GERİ BİLDİRİMİ GÖNDER"}
+        </button>
+
+        <a
+          href={`mailto:urusmail9@gmail.com?subject=${encodeURIComponent(`[URUŞ ${category}] ${senderName}`)}&body=${encodeURIComponent(message)}`}
+          className="flex items-center justify-center gap-1.5 text-[11px] text-stone-400 underline-offset-2 hover:text-amber-300 hover:underline"
+        >
+          <Mail className="h-3.5 w-3.5" /> E-posta uygulamasıyla doğrudan gönder
+        </a>
+      </form>
     </ModalShell>
   );
 }
