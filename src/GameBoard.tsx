@@ -258,7 +258,7 @@ export function GameBoard() {
   const [flashSq, setFlashSq] = useState<number | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
-  const [mpRole, setMpRole] = useState<"solo" | "host" | "guest">("solo");
+  const [mpRole, setMpRole] = useState<"solo" | "host" | "guest" | "spectator">("solo");
   const [mpSeat, setMpSeat] = useState<number>(3);
   const [activeSeats, setActiveSeats] = useState<Record<number, boolean>>({ 0: true, 1: true, 2: true, 3: true, 4: false });
   const [localOverlay, setLocalOverlay] = useState<"catalog" | "graveyardView" | null>(null);
@@ -284,6 +284,8 @@ export function GameBoard() {
   const wasTimerPausedRef = useRef<boolean>(false);
   const [duelUnlockAt, setDuelUnlockAt] = useState<number>(0);
   const [duelLockNow, setDuelLockNow] = useState<number>(0);
+  const [akinTimerSec, setAkinTimerSec] = useState<number | null>(null);
+  const [syncedAkinTimer, setSyncedAkinTimer] = useState<number | null>(null);
 
   useEffect(() => {
     if (modal?.kind !== "duel" || duelUnlockAt <= Date.now()) return;
@@ -297,7 +299,7 @@ export function GameBoard() {
   }, [modal?.kind, duelUnlockAt]);
 
   const wsRef = useRef<WebSocket | null>(null);
-  const mpRoleRef = useRef<"solo" | "host" | "guest">(mpRole);
+  const mpRoleRef = useRef<"solo" | "host" | "guest" | "spectator">(mpRole);
   const mpSeatRef = useRef<number>(mpSeat);
   const activeSeatsRef = useRef<Record<number, boolean>>(activeSeats);
   const mpModalActsRef = useRef<Record<string, () => void>>({});
@@ -3199,7 +3201,7 @@ export function GameBoard() {
     later(() => {
       setDRolling(false);
       if (step === 3 && modal.cfg.defRollMinMaxMode !== "3pickHigh2" && !modal.defPiriReis) {
-        setDuelUnlockAt(Date.now() + 4000);
+        setDuelUnlockAt(Date.now() + 7000);
       }
       setModal((m) => {
         if (!m || m.kind !== "duel") return m;
@@ -3400,7 +3402,7 @@ export function GameBoard() {
         const prev = duelTempRef.current!;
         duelTempRef.current = null;
         addLog(`⚔️ Kürşad'ın Yemini! ${playersRef.current[actor].name}'in zarı 12 sayılacak!`);
-        setDuelUnlockAt(Date.now() + 3500);
+        setDuelUnlockAt(Date.now() + 7000);
         setModal({
           ...prev,
           cfg: { ...prev.cfg, defForced12: true, defCardsUsed: prev.cfg.defCardsUsed + 1 },
@@ -3764,7 +3766,7 @@ export function GameBoard() {
         const prev = duelTempRef.current!;
         duelTempRef.current = null;
         addLog(`🛡️ Çelik İrade! Fark 2'yi geçmediği için ${playersRef.current[actor].name} şehri koruyor!`);
-        setDuelUnlockAt(Date.now() + 3500);
+        setDuelUnlockAt(Date.now() + 7000);
         setModal({
           ...prev,
           cfg: { ...prev.cfg, defIronWill: true, defCardsUsed: prev.cfg.defCardsUsed + 1 },
@@ -3912,7 +3914,7 @@ export function GameBoard() {
           nextCfg.onDefWinAtkPayBank = 400;
         }
         addLog(`${playersRef.current[actor].name} düelloda “${played.name}” oynadı!`);
-        if (prev.rolls.length === 4) setDuelUnlockAt(Date.now() + 3500);
+        if (prev.rolls.length === 4) setDuelUnlockAt(Date.now() + 7000);
         setModal({ ...prev, cfg: nextCfg });
         setPhase("modal");
       },
@@ -5150,7 +5152,14 @@ export function GameBoard() {
 
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Kart Tepkisi">
-          <h2 className="font-display text-lg tracking-widest text-gold">Tepki Zinciri</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-lg tracking-widest text-gold">Tepki Zinciri</h2>
+            {displayedAkinTimer !== null && (
+              <span className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           {stagedCards.length > 0 ? (
             <div className="flex flex-wrap items-center justify-center gap-2">
               {stagedCards.map((sc, sIdx) => {
@@ -5384,7 +5393,14 @@ export function GameBoard() {
       const passCancelAct = mpBtn("akincancel-pass", () => enterDuelEngine(cfg));
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Akın Savunması">
-          <h2 className="font-display text-lg tracking-widest text-gold">Akın Savunması</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-lg tracking-widest text-gold">Akın Savunması</h2>
+            {displayedAkinTimer !== null && (
+              <span className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           <p className="text-xs text-parchment">
             {players[cfg.atk].name}, {players[cfg.def].name}'in <span className="font-display">{boardData[cfg.sq].name}</span> şehrine saldırıyor!
           </p>
@@ -5428,7 +5444,14 @@ export function GameBoard() {
       });
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Son Savunma Tepkisi">
-          <h2 className="font-display text-lg tracking-widest text-gold">Yenilgi Anı Tepkisi</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-lg tracking-widest text-gold">Yenilgi Anı Tepkisi</h2>
+            {displayedAkinTimer !== null && (
+              <span className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           <p className="text-xs text-parchment">
             {boardData[cfg.sq].name} akını sonuçlanıyor...
           </p>
@@ -6186,7 +6209,14 @@ export function GameBoard() {
       });
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Spartacus">
-          <h2 className="font-display text-lg tracking-widest text-gold">Spartacus · İsyan</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-lg tracking-widest text-gold">Spartacus · İsyan</h2>
+            {displayedAkinTimer !== null && (
+              <span className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           <p className="text-xs text-parchment">
             {players[modal.buyer].name}, {boardData[modal.sq].name} {modal.verb === "akına hedef oldu" ? "şehrine akın başlatmak" : "şehrini almak"} üzere! Spartacus ile engellemek isteyen var mı?
           </p>
@@ -6389,7 +6419,14 @@ export function GameBoard() {
       const isDebuff = hasEffect(card, "zar_rakip") && !hasEffect(card, "zar_destek");
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label={card.name}>
-          <h2 className="font-display text-lg tracking-widest text-gold">{card.name}</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-lg tracking-widest text-gold">{card.name}</h2>
+            {displayedAkinTimer !== null && (
+              <span className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           <p className="text-xs text-parchment">{card.text}</p>
           {card.id === "tepki-truva-ati" ? (
             <div className="flex flex-wrap justify-center gap-2">
@@ -6782,9 +6819,22 @@ export function GameBoard() {
 
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Akın Düellosu">
-          <h2 className="font-display text-xl tracking-widest text-gold">
-            Akın Düellosu{cfg.subedeyStep ? ` (${cfg.subedeyStep}/2)` : ""}
-          </h2>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="font-display text-xl tracking-widest text-gold">
+              Akın Düellosu{cfg.subedeyStep ? ` (${cfg.subedeyStep}/2)` : ""}
+            </h2>
+            {displayedAkinTimer !== null && (
+              <span
+                className={`rounded border px-2 py-0.5 text-xs font-bold ${
+                  displayedAkinTimer <= 3
+                    ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200"
+                    : "border-amber-400/60 bg-amber-950/80 text-amber-200"
+                }`}
+              >
+                ⏱️ {displayedAkinTimer} sn
+              </span>
+            )}
+          </div>
           <p className="text-xs text-parchment">
             Hedef: <span className="font-display">{boardData[sq].name}</span>
             {owners[sq].taht && " · Taht"}
@@ -6872,7 +6922,7 @@ export function GameBoard() {
                     ? { atkPiriReis: pending.step >= 2 ? false : modal.atkPiriReis }
                     : { defPiriReis: pending.step >= 3 ? false : modal.defPiriReis };
                 addLog(`🧭 Piri Reis: ${players[actorId].name} gelen zarı (${pending.val}) kullandı.`);
-                if (rolls.length === 3) setDuelUnlockAt(Date.now() + 4000);
+                if (rolls.length === 3) setDuelUnlockAt(Date.now() + 7000);
                 setModal({
                   ...modal,
                   rolls: [...rolls, pending.val],
@@ -6884,7 +6934,7 @@ export function GameBoard() {
                 const flippedVal = 7 - pending.val;
                 const nextPiri = pending.actor === "atk" ? { atkPiriReis: false } : { defPiriReis: false };
                 addLog(`🧭 Piri Reis! ${players[actorId].name} zarını ters çevirdi: ${pending.val} → ${flippedVal}!`);
-                if (rolls.length === 3) setDuelUnlockAt(Date.now() + 4000);
+                if (rolls.length === 3) setDuelUnlockAt(Date.now() + 7000);
                 setModal({
                   ...modal,
                   rolls: [...rolls, flippedVal],
@@ -7041,7 +7091,7 @@ export function GameBoard() {
                 const vA = modal.cerberusDice[picks[0]];
                 const vB = modal.cerberusDice[picks[1]];
                 addLog(`🐺 Cerberus (3 zar: ${modal.cerberusDice.join(", ")}) → seçilenler: ${vA} + ${vB}`);
-                setDuelUnlockAt(Date.now() + 4000);
+                setDuelUnlockAt(Date.now() + 7000);
                 setModal({
                   ...modal,
                   rolls: [rolls[0], vA, rolls[2], vB],
@@ -8290,7 +8340,20 @@ export function GameBoard() {
 
     return (
       <div className="modal-panel" role="dialog" aria-modal="true" aria-label={title}>
-        <h2 className="font-display text-xl tracking-widest text-gold">{title}</h2>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <h2 className="font-display text-xl tracking-widest text-gold">{title}</h2>
+          {modal?.kind === "akinTarget" && displayedAkinTimer !== null && (
+            <span
+              className={`rounded border px-2 py-0.5 text-xs font-bold ${
+                displayedAkinTimer <= 3
+                  ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200"
+                  : "border-amber-400/60 bg-amber-950/80 text-amber-200"
+              }`}
+            >
+              ⏱️ {displayedAkinTimer} sn
+            </span>
+          )}
+        </div>
         <p className="text-sm text-parchment">{text}</p>
         {body}
         {(modal.kind === "conquer" || modal.kind === "tapu") && broke && (
@@ -8343,15 +8406,16 @@ export function GameBoard() {
     modal?.kind === "gumusAkceRedirect";
 
   const isMultiplayer = mpRole !== "solo";
+  const isSpectator = mpRole === "spectator";
   const humanHandIds = players.filter((p) => !aiPlayers[p.id]).map((p) => p.id);
   const mySeat = isMultiplayer ? mpSeat : humanHandIds.length === 1 ? humanHandIds[0] : turn;
   const normalCitiesOwned = cityIds.filter((id) => !owners[id].destroyed && owners[id].owner === turn && !holy.includes(id));
   const emptyHolyCities = holy.filter((id) => !owners[id].destroyed && owners[id].owner === null);
   const canBuyCardNow =
     handPlayable && !boughtCardThisTurn && active.soldiers >= 100 && (deckSize > 0 || grave.length > 0);
-  const humanTurn = isMultiplayer ? turn === mpSeat && !aiPlayers[turn] : !aiPlayers[turn];
+  const humanTurn = isSpectator ? false : isMultiplayer ? turn === mpSeat && !aiPlayers[turn] : !aiPlayers[turn];
   const canHolyTradeNow = handPlayable && humanTurn && normalCitiesOwned.length >= 3 && emptyHolyCities.length > 0;
-  const dockPlayer = isMultiplayer ? players[mpSeat] : humanHandIds.length === 1 ? players[humanHandIds[0]] : active;
+  const dockPlayer = isMultiplayer ? (players[mpSeat] ?? players[0]) : humanHandIds.length === 1 ? players[humanHandIds[0]] : active;
   const isTurnTimerPaused =
     showHome ||
     lobbyOpen ||
@@ -8363,10 +8427,12 @@ export function GameBoard() {
     cardHold ||
     stagedCards.length > 0 ||
     modal !== null;
-  const displayedTimerPaused = mpRole === "guest" ? syncedTimerPaused : isTurnTimerPaused;
-  const dockHandPlayable = handPlayable && dockPlayer.id === turn && humanTurn;
+  const displayedTimerPaused = mpRole === "guest" || mpRole === "spectator" ? syncedTimerPaused : isTurnTimerPaused;
+  const displayedAkinTimer = mpRole === "guest" || mpRole === "spectator" ? syncedAkinTimer : akinTimerSec;
+  const dockHandPlayable = !isSpectator && handPlayable && dockPlayer.id === turn && humanTurn;
 
   function sendRemoteAct(key: string) {
+    if (mpRoleRef.current === "spectator") return;
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: "GAME_ACT", key }));
     }
@@ -8422,6 +8488,7 @@ export function GameBoard() {
     setActiveSeats(st.activeSeats);
     if (typeof st.turnSeconds === "number") setTurnSeconds(st.turnSeconds);
     if (typeof st.turnTimerPaused === "boolean") setSyncedTimerPaused(st.turnTimerPaused);
+    setSyncedAkinTimer(typeof st.akinTimerSec === "number" ? st.akinTimerSec : null);
     if (st.mode) setGameMode(st.mode);
   }
 
@@ -8453,6 +8520,7 @@ export function GameBoard() {
       activeSeats,
       turnSeconds,
       turnTimerPaused: isTurnTimerPaused,
+      akinTimerSec,
       mode: gameMode,
     };
   }
@@ -8650,7 +8718,32 @@ export function GameBoard() {
           }
           return;
         }
-        if (msg.type === "SNAPSHOT" && mpRoleRef.current === "guest") {
+        if (msg.type === "SPECTATED") {
+          intentionalLeaveRef.current = true;
+          clearMpSession();
+          setMpSeat(-1);
+          setMpRole("spectator");
+          setMpError(null);
+          if (msg.room) {
+            const rInfo = msg.room as RoomInfo;
+            setRoomInfo(rInfo);
+            if (rInfo.mode) setGameMode(rInfo.mode);
+          }
+          setLobbyOpen(false);
+          setShowHome(false);
+          if (msg.state) applySyncedSnapshot(msg.state as GameSnapshot);
+          return;
+        }
+        if (msg.type === "ROOM_CLOSED") {
+          setMpError("İzlenen oda kapandı.");
+          setRoomInfo(null);
+          setMpRole("solo");
+          setMpSeat(3);
+          setLobbyOpen(false);
+          setShowHome(true);
+          return;
+        }
+        if (msg.type === "SNAPSHOT" && (mpRoleRef.current === "guest" || mpRoleRef.current === "spectator")) {
           applySyncedSnapshot(msg.state as GameSnapshot);
           return;
         }
@@ -8744,6 +8837,17 @@ export function GameBoard() {
     }
   }
 
+  async function handleSpectateRoom(code: string) {
+    intentionalLeaveRef.current = true;
+    clearMpSession();
+    try {
+      const ws = await ensureWs();
+      ws.send(JSON.stringify({ type: "SPECTATE_ROOM", code }));
+    } catch {
+      // error already shown
+    }
+  }
+
   async function handleQuickMatch(playerName: string, mode: GameMode, maxPlayers: CapacityOption = 4) {
     intentionalLeaveRef.current = false;
     persistPreferredName(playerName);
@@ -8790,8 +8894,20 @@ export function GameBoard() {
   }
 
   function handleReturnHome() {
-    if (roomInfo) handleLeaveRoom();
-    else {
+    if (mpRole === "spectator") {
+      intentionalLeaveRef.current = true;
+      clearMpSession();
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: "LEAVE_SPECTATE" }));
+      }
+      setRoomInfo(null);
+      setMpRole("solo");
+      setMpSeat(3);
+      setGameMode("normal");
+      closeWs();
+    } else if (roomInfo) {
+      handleLeaveRoom();
+    } else {
       intentionalLeaveRef.current = true;
       clearMpSession();
       setMpRole("solo");
@@ -8962,6 +9078,7 @@ export function GameBoard() {
     activeSeats,
     turnSeconds,
     isTurnTimerPaused,
+    akinTimerSec,
   ]);
 
   // Giris ekrani veya lobi acikken aktif acik odalari canli cek
@@ -9059,7 +9176,7 @@ export function GameBoard() {
 
   // 45 saniyelik akıllı tur süresi: savaş, kart, zar ve kombo anlarında durur; sadece boşta beklenirken azalır
   useEffect(() => {
-    if (showHome || lobbyOpen || mpRole === "guest") return;
+    if (showHome || lobbyOpen || mpRole === "guest" || mpRole === "spectator") return;
     if (wasTimerPausedRef.current && !isTurnTimerPaused && (phase === "roll" || phase === "end") && winner === null) {
       // Hamle / savaş / kombo az önce bittiyse süre tekrar 45 saniyeye tazelenir
       setTurnSeconds(TURN_TIME_SECONDS);
@@ -9068,7 +9185,7 @@ export function GameBoard() {
   }, [showHome, lobbyOpen, mpRole, isTurnTimerPaused, phase, winner]);
 
   useEffect(() => {
-    if (showHome || lobbyOpen || mpRole === "guest" || isTurnTimerPaused) return;
+    if (showHome || lobbyOpen || mpRole === "guest" || mpRole === "spectator" || isTurnTimerPaused) return;
     if (phase !== "roll" && phase !== "end") return;
     const iv = window.setInterval(() => {
       setTurnSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
@@ -9077,7 +9194,7 @@ export function GameBoard() {
   }, [showHome, lobbyOpen, mpRole, isTurnTimerPaused, phase, turn]);
 
   useEffect(() => {
-    if (showHome || lobbyOpen || mpRole === "guest" || isTurnTimerPaused || turnSeconds > 0) return;
+    if (showHome || lobbyOpen || mpRole === "guest" || mpRole === "spectator" || isTurnTimerPaused || turnSeconds > 0) return;
     if (phase === "roll") {
       addLog(`⏱️ ${playersRef.current[turn].name} 45 sn hamle yapmadı — zar otomatik atıldı!`);
       roll();
@@ -9087,9 +9204,212 @@ export function GameBoard() {
     }
   }, [showHome, lobbyOpen, mpRole, isTurnTimerPaused, turnSeconds, phase, turn]);
 
+  // Akın içi hızlı zamanlayıcılar (hedef seçimi 10s, kart/müdahale penceresi 7s, zar atma 3s)
+  const runAkinTimeoutActionRef = useRef<() => void>(() => {});
+  runAkinTimeoutActionRef.current = () => {
+    const m = modalRef.current;
+    if (!m || dRolling || winner !== null) return;
+    const ps = playersRef.current;
+    const ow = ownersRef.current;
+    const hl = holyRef.current;
+
+    if (m.kind === "akinTarget") {
+      const actor = m.actor;
+      let targets: number[] = [];
+      if (m.allowedCities) targets = m.allowedCities.filter((id) => !isProtectedFromAkin(ow[id]));
+      else if (m.mode === "nearest") targets = findNearestRivalCities(ps[actor].position, actor, ow);
+      else if (m.mode === "farthest") targets = findFarthestRivalCities(ps[actor].position, actor, ow);
+      else if (m.mode === "lowestSoldiers") targets = findLowestSoldierRivalCities(actor, ps, ow);
+      else if (m.mode === "highestSoldiers") targets = findHighestSoldierRivalCities(actor, ps, ow);
+      else if (m.mode === "strongCity") targets = findStrongRivalCities(actor, ow);
+      else if (m.mode === "noTaht") targets = getAttackableRivalCities(actor, ow).filter((id) => !ow[id].taht);
+      else if (m.mode === "highestRent") targets = findHighestRentRivalCities(actor, ow);
+      else if (m.mode === "recentCaptured") targets = getAttackableRivalCities(actor, ow).filter((id) => ow[id].lastCapturedRound !== null);
+      else if (m.mode === "nonHoly") targets = getAttackableRivalCities(actor, ow).filter((id) => !hl.includes(id));
+      else if (m.mode === "subedey2") targets = getAttackableRivalCities(actor, ow).filter((id) => id !== m.excludeCity);
+      else targets = getAttackableRivalCities(actor, ow);
+
+      if (targets.length === 0) {
+        if (m.mode === "adjacent" || m.mode === "kanSarhoslugu" || m.mode === "bayezid") finishInterruptedAkin();
+        else closeAndEnd();
+        return;
+      }
+      const chosenSq = targets[0];
+      addLog(`⏱️ 10 sn doldu — ${ps[actor].name} için hedef otomatik seçildi (${boardData[chosenSq].name}).`);
+      startAkinFromTarget(actor, chosenSq, m.mode, m.cardIdx, m.cardId, m.subedeyFirstLost);
+      return;
+    }
+
+    if (m.kind === "akinCancelReaction") {
+      addLog("⏱️ 7 sn doldu — savunma kartı oynanmadı, düello başlıyor!");
+      enterDuelEngine(m.cfg);
+      return;
+    }
+
+    if (m.kind === "spartacusReaction") {
+      const cont = spartacusContRef.current;
+      spartacusContRef.current = null;
+      addLog("⏱️ 7 sn Spartacus müdahale süresi doldu.");
+      if (cont) cont();
+      else closeAndEnd();
+      return;
+    }
+
+    if (m.kind === "cardReaction") {
+      addLog("⏱️ 7 sn kart tepkisi süresi doldu.");
+      allowTopCardReaction();
+      return;
+    }
+
+    if (m.kind === "akinLoseReaction") {
+      const cont = akinLoseContRef.current;
+      akinLoseContRef.current = null;
+      addLog("⏱️ 7 sn son savunma süresi doldu.");
+      if (cont) cont(false);
+      else closeAndEnd();
+      return;
+    }
+
+    if (m.kind === "mudahaleSide") {
+      addLog("⏱️ 7 sn müdahale hedefi seçimi doldu.");
+      setModal(m.duel);
+      return;
+    }
+
+    if (m.kind === "duel") {
+      if (m.piriPendingRoll) {
+        const pending = m.piriPendingRoll;
+        const actorId = pending.actor === "atk" ? m.cfg.atk : m.cfg.def;
+        const nextPiri =
+          pending.actor === "atk"
+            ? { atkPiriReis: pending.step >= 2 ? false : m.atkPiriReis }
+            : { defPiriReis: pending.step >= 3 ? false : m.defPiriReis };
+        addLog(`⏱️ 7 sn doldu — ${ps[actorId].name} gelen zarı (${pending.val}) kullandı.`);
+        if (m.rolls.length === 3) setDuelUnlockAt(Date.now() + 7000);
+        setModal({ ...m, rolls: [...m.rolls, pending.val], piriPendingRoll: undefined, ...nextPiri });
+        return;
+      }
+      if (m.cerenPickFor) {
+        const isAtkPick = m.cerenPickFor === "atk";
+        const cActor = isAtkPick ? m.cfg.atk : m.cfg.def;
+        const idx = isAtkPick ? 0 : 1;
+        const oldV = m.rolls[idx] ?? 1;
+        const nextRolls = [...m.rolls];
+        nextRolls[idx] = 7 - oldV;
+        addLog(`⏱️ 7 sn doldu — Ceren Taktiği ${ps[cActor].name} zarını çevirdi: ${oldV} → ${7 - oldV}.`);
+        setModal({
+          ...m,
+          rolls: nextRolls,
+          cerenPickFor: undefined,
+          ...(isAtkPick ? { atkFlipped: true } : { defFlipped: true }),
+        });
+        return;
+      }
+      if (m.bamsiDice) {
+        const picks = m.bamsiPicked ?? [0, 1];
+        const vA = m.bamsiDice[picks[0]];
+        const vB = m.bamsiDice[picks[1]];
+        addLog(`⏱️ 7 sn doldu — Bamsı Beyrek zarları onaylandı: ${vA} + ${vB}`);
+        setModal({ ...m, rolls: [vA, m.rolls[1], vB], bamsiDice: undefined, bamsiPicked: undefined });
+        return;
+      }
+      if (m.cerberusDice) {
+        const picks = m.cerberusPicked ?? [0, 1];
+        const vA = m.cerberusDice[picks[0]];
+        const vB = m.cerberusDice[picks[1]];
+        addLog(`⏱️ 7 sn doldu — Cerberus zarları onaylandı: ${vA} + ${vB}`);
+        setDuelUnlockAt(Date.now() + 7000);
+        setModal({ ...m, rolls: [m.rolls[0], vA, m.rolls[2], vB], cerberusDice: undefined, cerberusPicked: undefined });
+        return;
+      }
+      if (m.rolls.length < 4) {
+        const curRoller = m.rolls.length === 0 || m.rolls.length === 2 ? m.cfg.atk : m.cfg.def;
+        addLog(`⏱️ 3 sn zar süresi doldu — ${ps[curRoller].name} için zar otomatik atıldı!`);
+        duelRoll();
+        return;
+      }
+      addLog("⏱️ Kart ve devam süresi doldu — düello sonuçlandırılıyor.");
+      finishDuel(m);
+    }
+  };
+
+  let akinStageKey: string | null = null;
+  let akinStageDuration = 0;
+  if (!showHome && !lobbyOpen && (mpRole === "solo" || mpRole === "host") && winner === null && !dRolling && phase !== "rolling" && phase !== "moving" && modal) {
+    if (modal.kind === "akinTarget" && !aiPlayers[modal.actor]) {
+      akinStageKey = `akinTarget:${modal.actor}:${modal.mode}:${modal.cardId ?? ""}`;
+      akinStageDuration = 10;
+    } else if (modal.kind === "akinCancelReaction" && !aiPlayers[modal.cfg.def]) {
+      akinStageKey = `akinCancel:${modal.cfg.atk}:${modal.cfg.def}:${modal.cfg.sq}`;
+      akinStageDuration = 7;
+    } else if (modal.kind === "spartacusReaction" && modal.holders.some((h) => !aiPlayers[h])) {
+      akinStageKey = `spartacus:${modal.buyer}:${modal.sq}:${modal.holders.join(",")}`;
+      akinStageDuration = 7;
+    } else if (modal.kind === "cardReaction" && modal.eligibleRivals.some((h) => !aiPlayers[h])) {
+      akinStageKey = `cardReact:${modal.caster}:${modal.cardId}:${modal.eligibleRivals.join(",")}`;
+      akinStageDuration = 7;
+    } else if (modal.kind === "akinLoseReaction" && !aiPlayers[modal.cfg.def]) {
+      akinStageKey = `akinLose:${modal.cfg.def}:${modal.cfg.sq}`;
+      akinStageDuration = 7;
+    } else if (modal.kind === "mudahaleSide" && !aiPlayers[modal.actor]) {
+      akinStageKey = `mudahale:${modal.actor}:${modal.cardId}`;
+      akinStageDuration = 7;
+    } else if (modal.kind === "duel") {
+      if (modal.piriPendingRoll) {
+        const pActor = modal.piriPendingRoll.actor === "atk" ? modal.cfg.atk : modal.cfg.def;
+        if (!aiPlayers[pActor]) {
+          akinStageKey = `duelPiri:${modal.rolls.length}:${modal.piriPendingRoll.val}`;
+          akinStageDuration = 7;
+        }
+      } else if (modal.cerenPickFor) {
+        const cActor = modal.cerenPickFor === "atk" ? modal.cfg.atk : modal.cfg.def;
+        if (!aiPlayers[cActor]) {
+          akinStageKey = `duelCeren:${modal.cerenPickFor}:${modal.rolls.length}`;
+          akinStageDuration = 7;
+        }
+      } else if (modal.bamsiDice && !aiPlayers[modal.cfg.atk]) {
+        akinStageKey = `duelBamsi:${modal.bamsiDice.join(",")}`;
+        akinStageDuration = 7;
+      } else if (modal.cerberusDice && !aiPlayers[modal.cfg.def]) {
+        akinStageKey = `duelCerb:${modal.cerberusDice.join(",")}`;
+        akinStageDuration = 7;
+      } else if (modal.rolls.length < 4) {
+        const curRoller = modal.rolls.length === 0 || modal.rolls.length === 2 ? modal.cfg.atk : modal.cfg.def;
+        if (!aiPlayers[curRoller]) {
+          akinStageKey = `duelRoll:${modal.cfg.atk}:${modal.cfg.def}:${modal.cfg.sq}:${modal.rolls.length}`;
+          akinStageDuration = 3;
+        }
+      } else {
+        const remLockSec = duelUnlockAt > Date.now() ? Math.ceil((duelUnlockAt - Date.now()) / 1000) : 0;
+        akinStageKey = `duelDone:${modal.cfg.atk}:${modal.cfg.def}:${modal.cfg.sq}:${modal.rolls.join(",")}:${duelUnlockAt}`;
+        akinStageDuration = Math.max(4, remLockSec > 0 ? remLockSec + 3 : 7);
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (!akinStageKey || akinStageDuration <= 0) {
+      setAkinTimerSec(null);
+      return;
+    }
+    let rem = akinStageDuration;
+    setAkinTimerSec(rem);
+    const iv = window.setInterval(() => {
+      rem -= 1;
+      if (rem <= 0) {
+        window.clearInterval(iv);
+        setAkinTimerSec(0);
+        runAkinTimeoutActionRef.current();
+      } else {
+        setAkinTimerSec(rem);
+      }
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [akinStageKey]);
+
   useEffect(() => {
     if (showHome || lobbyOpen) return;
-    if (mpRole === "guest") return;
+    if (mpRole === "guest" || mpRole === "spectator") return;
     if (winner !== null) return;
     if (phase === "rolling" || phase === "moving" || dRolling) return;
     if (modal?.kind === "catalog" || modal?.kind === "graveyardView") return;
@@ -9307,7 +9627,7 @@ export function GameBoard() {
               ? { atkPiriReis: useFlip || modal.piriPendingRoll.step >= 2 ? false : modal.atkPiriReis }
               : { defPiriReis: useFlip || modal.piriPendingRoll.step >= 3 ? false : modal.defPiriReis };
           addLog(`🧭 Piri Reis: ${players[pActor].name} ${useFlip ? `${v} → ${flipped} seçti` : `${v} zarı korudu`}.`);
-          if (rolls.length === 3) setDuelUnlockAt(Date.now() + 4000);
+          if (rolls.length === 3) setDuelUnlockAt(Date.now() + 7000);
           setModal({ ...modal, rolls: [...rolls, finalV], piriPendingRoll: undefined, ...nextPiri });
           return;
         }
@@ -9350,7 +9670,7 @@ export function GameBoard() {
           const vA = modal.cerberusDice[picks[0]];
           const vB = modal.cerberusDice[picks[1]];
           addLog(`🐺 Cerberus (3 zar: ${modal.cerberusDice.join(", ")}) → seçilenler: ${vA} + ${vB}`);
-          setDuelUnlockAt(Date.now() + 4000);
+          setDuelUnlockAt(Date.now() + 7000);
           setModal({ ...modal, rolls: [rolls[0], vA, rolls[2], vB], cerberusDice: undefined, cerberusPicked: undefined });
           return;
         }
@@ -10345,7 +10665,19 @@ export function GameBoard() {
 
       {/* Sol Alan: Mobilde Üst Kompakt HUD + Kare Tahta + Altta El Destesi */}
       <div className="relative z-[2] flex min-w-0 flex-1 flex-col items-center justify-between gap-1">
-        {isMultiplayer && (!mpConnected || aiPlayers[mpSeat]) && (
+        {isSpectator && (
+          <div className="z-40 flex w-full max-w-[600px] items-center justify-between gap-2 rounded-md border border-sky-400/70 bg-sky-950/90 px-3 py-1.5 text-[0.7rem] text-sky-100 shadow">
+            <span>👁️ Canlı Maç İzleniyor ({roomInfo?.code ?? "Oda"}) — Sadece İzleme Modu</span>
+            <button
+              type="button"
+              onClick={handleReturnHome}
+              className="rounded border border-rose-400/60 bg-rose-950/85 px-2.5 py-0.5 text-[0.65rem] font-bold text-rose-100 hover:bg-rose-900"
+            >
+              İzlemeyi Bırak / Ana Menü
+            </button>
+          </div>
+        )}
+        {isMultiplayer && !isSpectator && (!mpConnected || aiPlayers[mpSeat]) && (
           <div className="z-40 flex w-full max-w-[600px] items-center justify-between gap-2 rounded-md border border-amber-400/70 bg-amber-950/90 px-2.5 py-1 text-[0.65rem] text-amber-100 shadow">
             <span>
               {!mpConnected
@@ -10860,6 +11192,8 @@ export function GameBoard() {
               player={dockPlayer}
               handPlayable={dockHandPlayable}
               isReactionWindow={isReactionWindow}
+              isSpectator={isSpectator}
+              onLeaveSpectate={handleReturnHome}
               canPlay={canPlay}
               canReact={canReactCard}
               onPlayCard={mpRole === "guest" ? (idx) => sendRemoteAct(`hand:play:${idx}`) : playCard}
@@ -10923,6 +11257,7 @@ export function GameBoard() {
           onRefreshLobbies={handleRefreshLobbies}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
+          onSpectateRoom={handleSpectateRoom}
           onQuickMatch={handleQuickMatch}
           onToggleAiFill={handleToggleAiFill}
           onStartMultiplayer={handleStartMultiplayer}
@@ -10947,6 +11282,7 @@ export function GameBoard() {
           onRefreshLobbies={handleRefreshLobbies}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
+          onSpectateRoom={handleSpectateRoom}
           onToggleAiFill={handleToggleAiFill}
           onStartMultiplayer={handleStartMultiplayer}
           onLeaveRoom={handleLeaveRoom}

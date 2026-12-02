@@ -18,6 +18,7 @@ interface LobbyModalProps {
   onRefreshLobbies: () => void;
   onCreateRoom: (opts: CreateRoomOptions) => void;
   onJoinRoom: (code: string, playerName: string) => void;
+  onSpectateRoom?: (code: string) => void;
   onToggleAiFill: (fillWithAi: boolean) => void;
   onStartMultiplayer: () => void;
   onLeaveRoom: () => void;
@@ -50,6 +51,7 @@ export function LobbyModal({
   onRefreshLobbies,
   onCreateRoom,
   onJoinRoom,
+  onSpectateRoom,
   onToggleAiFill,
   onStartMultiplayer,
   onLeaveRoom,
@@ -222,15 +224,31 @@ export function LobbyModal({
                         <span className="font-bold text-gold">{item.title || item.hostName}</span>{" "}
                         <span className="text-[0.65rem] text-amber-200/80">[{item.mode === "ranked" ? "Dereceli" : "Normal"}]</span>{" "}
                         <span className="text-[0.65rem] text-muted-foreground">{item.playerCount}/{item.maxPlayers}</span>
+                        {item.started && (
+                          <span className="ml-1.5 rounded bg-emerald-950/90 px-1 py-0.5 text-[0.6rem] font-bold text-emerald-300 border border-emerald-500/40">
+                            CANLI
+                          </span>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        disabled={!nameCheck.ok || connecting}
-                        onClick={() => nameCheck.ok && onJoinRoom(item.code, nameCheck.name)}
-                        className="btn-rune px-2.5 py-1 text-[0.68rem]"
-                      >
-                        Katıl
-                      </button>
+                      {item.started ? (
+                        <button
+                          type="button"
+                          disabled={connecting || !onSpectateRoom}
+                          onClick={() => onSpectateRoom?.(item.code)}
+                          className="rounded border border-sky-400/65 bg-sky-950/85 px-2.5 py-1 text-[0.68rem] font-bold text-sky-100 hover:bg-sky-900 disabled:opacity-45"
+                        >
+                          👁️ İzle
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!nameCheck.ok || connecting}
+                          onClick={() => nameCheck.ok && onJoinRoom(item.code, nameCheck.name)}
+                          className="btn-rune px-2.5 py-1 text-[0.68rem]"
+                        >
+                          Katıl
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

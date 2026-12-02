@@ -12,6 +12,8 @@ export interface PublicLobbySummary {
   fillWithAi: boolean;
   playerCount: number;
   maxPlayers: number;
+  started?: boolean;
+  spectatorCount?: number;
   createdAt: number;
 }
 
@@ -68,6 +70,7 @@ export interface GameSnapshot {
   activeSeats: Record<number, boolean>;
   turnSeconds?: number;
   turnTimerPaused?: boolean;
+  akinTimerSec?: number | null;
   mode?: GameMode;
 }
 

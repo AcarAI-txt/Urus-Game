@@ -12,7 +12,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import type { CardDef } from "../cardsData";
+import { getCardRoleMeta, type CardDef } from "../cardsData";
 
 interface SetTheme {
   Icon: LucideIcon;
@@ -50,6 +50,7 @@ interface CardThumbProps {
 export function CardThumb({ card, size = "sm" }: CardThumbProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const theme = SET_THEMES[card.set] ?? DEFAULT_THEME;
+  const roleMeta = getCardRoleMeta(card);
   const { Icon } = theme;
   const dims =
     size === "lg"
@@ -125,6 +126,7 @@ export function FaceUpCard({
 }: FaceUpCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const theme = SET_THEMES[card.set] ?? DEFAULT_THEME;
+  const roleMeta = getCardRoleMeta(card);
   const { Icon } = theme;
 
   const sizeClass =
@@ -151,10 +153,10 @@ export function FaceUpCard({
 
   const glowClass =
     glow === "crimson"
-      ? "border-rose-400/90 shadow-[0_0_20px_rgba(244,63,94,0.55)] ring-1 ring-rose-400/70"
+      ? "border-rose-400/95 shadow-[0_0_20px_rgba(244,63,94,0.65)] ring-2 ring-rose-400/80"
       : glow === "gold"
-      ? "border-amber-400/90 shadow-[0_0_20px_rgba(217,168,78,0.5)] ring-1 ring-amber-300/65"
-      : "border-amber-500/45 shadow-[0_6px_16px_rgba(0,0,0,0.72)]";
+      ? "border-amber-300/95 shadow-[0_0_20px_rgba(217,168,78,0.6)] ring-2 ring-amber-300/75"
+      : `${roleMeta.borderClass} shadow-[0_6px_16px_rgba(0,0,0,0.72)]`;
 
   const hasArtwork = !imgFailed && Boolean(card.image);
 
@@ -205,6 +207,11 @@ export function FaceUpCard({
               Kilitli
             </span>
           )}
+          <span
+            className={`absolute left-1 top-1 rounded border px-1 py-0.2 text-[0.44rem] sm:text-[0.5rem] font-bold uppercase tracking-wider shadow ${roleMeta.badgeClass}`}
+          >
+            {roleMeta.shortLabel}
+          </span>
         </div>
 
         {/* Title + Set Badge + Simplified Effect Rules Text */}
@@ -248,7 +255,10 @@ export function FaceUpCard({
           </div>
 
           {variant !== "slot" && variant !== "dock" && (
-            <div className="mt-1.5 pt-1 border-t border-amber-500/20">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t border-amber-500/20 pt-1">
+              <span className={`rounded border px-1.5 py-0.5 text-[0.52rem] font-bold uppercase ${roleMeta.badgeClass}`}>
+                {roleMeta.label}
+              </span>
               <CardSetBadge card={card} />
             </div>
           )}

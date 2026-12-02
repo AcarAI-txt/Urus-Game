@@ -168,10 +168,13 @@ function publicRoomState(room) {
 function listPublicLobbies() {
   const list = [];
   for (const room of rooms.values()) {
-    if (room.started || !room.isPublic) continue;
+    if (!room.isPublic) continue;
     const roomSeats = room.seats.slice(0, room.maxPlayers);
     const occupiedSeats = roomSeats.filter((s) => Boolean(s.ws) || Boolean(s.token));
-    if (occupiedSeats.length === 0 || occupiedSeats.length >= room.maxPlayers) continue;
+    const onlineHumans = roomSeats.filter((s) => Boolean(s.ws)).length;
+    if (occupiedSeats.length === 0) continue;
+    if (!room.started && occupiedSeats.length >= room.maxPlayers) continue;
+    if (room.started && onlineHumans === 0) continue;
     const hostSeatObj = roomSeats.find((s) => s.seat === room.hostSeat) ?? occupiedSeats[0];
     list.push({
       code: room.code,
@@ -182,10 +185,12 @@ function listPublicLobbies() {
       fillWithAi: room.fillWithAi,
       playerCount: occupiedSeats.length,
       maxPlayers: room.maxPlayers,
+      started: Boolean(room.started),
+      spectatorCount: room.spectators ? room.spectators.size : 0,
       createdAt: room.createdAt,
     });
   }
-  return list.sort((a, b) => b.createdAt - a.createdAt);
+  return list.sort((a, b) => Number(Boolean(a.started)) - Number(Boolean(b.started)) || b.createdAt - a.createdAt);
 }
 
 function broadcastRoomList() {
@@ -261,8 +266,29 @@ function clearRoomTimers(room) {
   }
 }
 
+function leaveSpectating(ws, broadcast = true) {
+  const code = ws.spectatingCode;
+  if (!code) return;
+  ws.spectatingCode = null;
+  const room = rooms.get(code);
+  if (room?.spectators) {
+    room.spectators.delete(ws);
+    if (broadcast) broadcastRoomList();
+  }
+}
+
+function closeRoomAndNotifySpectators(room) {
+  if (!room?.spectators) return;
+  for (const specWs of room.spectators) {
+    specWs.spectatingCode = null;
+    sendJson(specWs, { type: "ROOM_CLOSED" });
+  }
+  room.spectators.clear();
+}
+
 /** Acikca "Odadan Ayril" basildiginda koltugu bosaltir. */
 function leaveCurrentRoomExplicit(ws) {
+  leaveSpectating(ws, false);
   const code = ws.roomCode;
   if (!code) return;
   const room = rooms.get(code);
@@ -287,6 +313,7 @@ function leaveCurrentRoomExplicit(ws) {
   if (activeSockets.length === 0) {
     for (const s of room.seats) clearSeatTimers(s);
     clearRoomTimers(room);
+    closeRoomAndNotifySpectators(room);
     rooms.delete(code);
     broadcastRoomList();
     return;
@@ -401,6 +428,12 @@ function handleSocketDisconnect(ws) {
 
 const server = http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = reqUrl.pathname;
 
@@ -479,6 +512,7 @@ function createRoomForSocket(ws, playerName, options = {}) {
     lastSnapshot: null,
     lastDeck: null,
     emptyCleanupTimer: null,
+    spectators: new Set(),
     seats,
   };
   rooms.set(code, room);
@@ -526,6 +560,7 @@ function joinRoomForSocket(ws, room, playerName) {
 wss.on("connection", (ws) => {
   ws.roomCode = null;
   ws.seat = null;
+  ws.spectatingCode = null;
   sendJson(ws, { type: "ROOM_LIST", rooms: listPublicLobbies() });
 
   ws.on("message", (raw) => {
@@ -727,6 +762,41 @@ wss.on("connection", (ws) => {
           });
         }
       }
+      if (room.spectators?.size) {
+        const specState = maskSnapshotForSeat(data.state, -1);
+        for (const specWs of room.spectators) {
+          sendJson(specWs, {
+            type: "SNAPSHOT",
+            state: specState,
+          });
+        }
+      }
+      return;
+    }
+
+    if (data.type === "SPECTATE_ROOM") {
+      leaveCurrentRoomExplicit(ws);
+      const code = String(data.code ?? "").trim().toUpperCase();
+      const room = rooms.get(code);
+      if (!room || !room.started || !room.isPublic) {
+        sendJson(ws, { type: "ERROR", error: "İzlenebilir aktif maç bulunamadı." });
+        return;
+      }
+      room.spectators.add(ws);
+      ws.spectatingCode = room.code;
+      sendJson(ws, {
+        type: "SPECTATED",
+        code: room.code,
+        room: publicRoomState(room).room,
+        roster: room.roster,
+        state: maskSnapshotForSeat(room.lastSnapshot, -1),
+      });
+      broadcastRoomList();
+      return;
+    }
+
+    if (data.type === "LEAVE_SPECTATE") {
+      leaveSpectating(ws, true);
       return;
     }
 
@@ -767,6 +837,7 @@ wss.on("connection", (ws) => {
   });
 
   ws.on("close", () => {
+    leaveSpectating(ws, true);
     handleSocketDisconnect(ws);
   });
 });

@@ -55,6 +55,7 @@ interface HomeScreenProps {
   onRefreshLobbies: () => void;
   onCreateRoom: (opts: CreateRoomOptions) => void;
   onJoinRoom: (code: string, playerName: string) => void;
+  onSpectateRoom?: (code: string) => void;
   onQuickMatch: (playerName: string, mode: GameMode, maxPlayers?: CapacityOption) => void;
   onToggleAiFill: (fillWithAi: boolean) => void;
   onStartMultiplayer: () => void;
@@ -132,6 +133,7 @@ export function HomeScreen({
   onRefreshLobbies,
   onCreateRoom,
   onJoinRoom,
+  onSpectateRoom,
   onQuickMatch,
   onToggleAiFill,
   onStartMultiplayer,
@@ -141,7 +143,7 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const [tab, setTab] = useState<HomeTab>("lobbies");
   const [name, setName] = useState(initialName || "Bilge Kağan");
-  const [lobbyFilter, setLobbyFilter] = useState<"all" | GameMode>("all");
+  const [lobbyFilter, setLobbyFilter] = useState<"all" | GameMode | "live">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [createMode, setCreateMode] = useState<GameMode>("normal");
   const [lobbyTitle, setLobbyTitle] = useState("");
@@ -164,10 +166,15 @@ export function HomeScreen({
   const visibleSeats = room ? room.seats.slice(0, maxSeatsInRoom) : [];
   const occupiedCount = visibleSeats.filter((s) => s.occupied).length;
 
-  const normalLobbies = publicLobbies.filter((r) => r.mode === "normal");
-  const rankedLobbies = publicLobbies.filter((r) => r.mode === "ranked");
+  const normalLobbies = publicLobbies.filter((r) => r.mode === "normal" && !r.started);
+  const rankedLobbies = publicLobbies.filter((r) => r.mode === "ranked" && !r.started);
+  const liveLobbies = publicLobbies.filter((r) => r.started);
   const filteredLobbies = publicLobbies.filter((r) => {
-    if (lobbyFilter !== "all" && r.mode !== lobbyFilter) return false;
+    if (lobbyFilter === "live") {
+      if (!r.started) return false;
+    } else if (lobbyFilter !== "all" && r.mode !== lobbyFilter) {
+      return false;
+    }
     const q = searchQuery.trim().toLocaleLowerCase("tr-TR");
     if (!q) return true;
     const label = `${r.title ?? ""} ${r.hostName} ${r.code}`.toLocaleLowerCase("tr-TR");
@@ -827,6 +834,17 @@ export function HomeScreen({
                           >
                             DERECELİ ({rankedLobbies.length})
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setLobbyFilter("live")}
+                            className={`rounded px-3 py-1 font-cinzel text-xs font-semibold transition ${
+                              lobbyFilter === "live"
+                                ? "border border-sky-400/75 bg-sky-950/80 text-sky-200"
+                                : "border border-stone-700 bg-stone-900/80 text-stone-300 hover:bg-stone-800/80"
+                            }`}
+                          >
+                            👁️ CANLI İZLE ({liveLobbies.length})
+                          </button>
                         </div>
 
                         <div className="relative w-48 sm:w-60">
@@ -890,6 +908,12 @@ export function HomeScreen({
                                         {isRanked ? "Dereceli" : isAiSupported ? "Yapay Zeka Destekli" : "Normal Sefer"}
                                       </span>
                                       <span className="font-mono text-[10px] text-stone-500">#{item.code}</span>
+                                      {item.started && (
+                                        <span className="inline-flex items-center gap-1 rounded border border-emerald-500/50 bg-emerald-950/80 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                                          CANLI{(item.spectatorCount ?? 0) > 0 ? ` · ${item.spectatorCount} İzleyici` : ""}
+                                        </span>
+                                      )}
                                     </div>
                                     <p className="mt-0.5 text-xs text-stone-400">
                                       Kağan: <span className="font-semibold text-stone-300">{item.hostName}</span> • Kural:{" "}
@@ -915,14 +939,25 @@ export function HomeScreen({
                                     </div>
                                   </div>
 
-                                  <button
-                                    type="button"
-                                    disabled={!nameCheck.ok || connecting}
-                                    onClick={() => nameCheck.ok && onJoinRoom(item.code, nameCheck.name)}
-                                    className="amber-gradient-btn rounded px-4 py-1.5 font-cinzel text-xs font-bold tracking-wider text-black shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
-                                  >
-                                    KATIL
-                                  </button>
+                                  {item.started ? (
+                                    <button
+                                      type="button"
+                                      disabled={connecting || !onSpectateRoom}
+                                      onClick={() => onSpectateRoom?.(item.code)}
+                                      className="rounded border border-sky-400/70 bg-sky-950/85 px-4 py-1.5 font-cinzel text-xs font-bold tracking-wider text-sky-100 shadow-md transition hover:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-45"
+                                    >
+                                      👁️ İZLE
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={!nameCheck.ok || connecting}
+                                      onClick={() => nameCheck.ok && onJoinRoom(item.code, nameCheck.name)}
+                                      className="amber-gradient-btn rounded px-4 py-1.5 font-cinzel text-xs font-bold tracking-wider text-black shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                                    >
+                                      KATIL
+                                    </button>
+                                  )}
                                 </div>
                               </article>
                             );

@@ -987,7 +987,119 @@ export const isCardCancelCard = (card: CardDef): boolean =>
   hasEffect(card, "kart_iptal") || hasEffect(card, "kart_sil") || hasEffect(card, "kart_iptal_aninda");
 
 export const isAkinStartCard = (card: CardDef): boolean =>
-  card.trigger !== "rakip_hamlesi" && hasEffect(card, "akin_baslat");
+  (card.trigger !== "rakip_hamlesi" && hasEffect(card, "akin_baslat")) || card.id === "son-sahne";
+
+export type CardRoleCategory = "akin" | "savunma" | "zar" | "mudahale" | "etki" | "ekonomi" | "ek";
+
+export interface CardRoleMeta {
+  category: CardRoleCategory;
+  shortLabel: string;
+  label: string;
+  badgeClass: string;
+  borderClass: string;
+  stripClass: string;
+}
+
+const DEFENSE_EXTRA_IDS = new Set([
+  "yeni-spartacus",
+  "yeni-haltija",
+  "yeni-emegenler",
+  "yeni-elbis-han",
+  "yeni-sazakan",
+  "savunma-plevne-ruhu",
+  "savunma-kurt-kapani",
+  "yeni-turan-taktigi",
+  "yeni-cerberus",
+  "etki-umay-ana",
+  "etki-ricat",
+  "savunma-lagertha",
+  "yeni-ya-istiklal",
+  "savunma-yakip-yikma",
+  "yeni-bilge-kagan-ogudu",
+  "yeni-bigfoot",
+  "savunma-orada-dur",
+  "ekn-golge-oyunlari",
+  "yikilan-kibir",
+  "kutsal-ittifak",
+]);
+
+export function getCardRoleMeta(card: CardDef): CardRoleMeta {
+  if (isAkinStartCard(card)) {
+    return {
+      category: "akin",
+      shortLabel: "AKIN",
+      label: "Akın Başlatır",
+      badgeClass: "bg-red-950/90 text-red-200 border-red-400/60",
+      borderClass: "border-red-500/75",
+      stripClass: "from-red-900/75 to-red-950/90 text-red-100",
+    };
+  }
+  if (isMudahaleCard(card) || card.id === "yeni-neme") {
+    return {
+      category: "mudahale",
+      shortLabel: "3. ŞAHIS",
+      label: "3. Şahıs Müdahale",
+      badgeClass: "bg-purple-950/90 text-purple-200 border-purple-400/60",
+      borderClass: "border-purple-500/75",
+      stripClass: "from-purple-900/75 to-purple-950/90 text-purple-100",
+    };
+  }
+  if (
+    isAkinCancelCard(card) ||
+    isCardCancelCard(card) ||
+    DEFENSE_EXTRA_IDS.has(card.id) ||
+    card.set === "Savunma" ||
+    card.set === "İptal" ||
+    card.trigger === "rakip_hamlesi"
+  ) {
+    return {
+      category: "savunma",
+      shortLabel: "SAVUNMA",
+      label: "Savunma & İptal",
+      badgeClass: "bg-sky-950/90 text-sky-200 border-sky-400/60",
+      borderClass: "border-sky-500/75",
+      stripClass: "from-sky-900/75 to-sky-950/90 text-sky-100",
+    };
+  }
+  if (isZarModCard(card) || card.set === "Zar A") {
+    return {
+      category: "zar",
+      shortLabel: "+ZAR",
+      label: "Zar Güçlendirme",
+      badgeClass: "bg-amber-950/90 text-amber-200 border-amber-400/65",
+      borderClass: "border-amber-400/80",
+      stripClass: "from-amber-800/75 to-amber-950/90 text-amber-100",
+    };
+  }
+  if (card.set === "Ekonomi" || card.id.startsWith("eko-")) {
+    return {
+      category: "ekonomi",
+      shortLabel: "EKONOMİ",
+      label: "Ekonomi",
+      badgeClass: "bg-emerald-950/90 text-emerald-200 border-emerald-400/60",
+      borderClass: "border-emerald-500/75",
+      stripClass: "from-emerald-900/75 to-emerald-950/90 text-emerald-100",
+    };
+  }
+  if (card.set === "Etki" || card.set === "Olay" || card.set === "Taht" || card.id.startsWith("etki-")) {
+    return {
+      category: "etki",
+      shortLabel: "ETKİ",
+      label: "Etki & Olay",
+      badgeClass: "bg-orange-950/90 text-orange-200 border-orange-400/60",
+      borderClass: "border-orange-500/75",
+      stripClass: "from-orange-900/75 to-orange-950/90 text-orange-100",
+    };
+  }
+  return {
+    category: "ek",
+    shortLabel: "EK KART",
+    label: "Ek & Özel",
+    badgeClass: "bg-stone-800/90 text-stone-200 border-stone-400/50",
+    borderClass: "border-stone-400/65",
+    stripClass: "from-stone-800/80 to-stone-950/95 text-stone-200",
+  };
+}
 
 export function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];

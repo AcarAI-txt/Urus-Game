@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Maximize2, Play, Trash2, X } from "lucide-react";
+import { Eye, LogOut, Maximize2, Play, Trash2, X } from "lucide-react";
 import { cardById } from "../cardsData";
 import type { Player } from "../boardData";
 import { FaceUpCard } from "./CardVisual";
@@ -8,6 +8,8 @@ interface HandDockProps {
   player: Player;
   handPlayable: boolean;
   isReactionWindow: boolean;
+  isSpectator?: boolean;
+  onLeaveSpectate?: () => void;
   canPlay: (cardId: string) => boolean;
   canReact?: (cardId: string) => boolean;
   onPlayCard: (handIndex: number) => void;
@@ -20,6 +22,8 @@ export function HandDock({
   player,
   handPlayable,
   isReactionWindow,
+  isSpectator = false,
+  onLeaveSpectate,
   canPlay,
   canReact,
   onPlayCard,
@@ -32,6 +36,28 @@ export function HandDock({
 
   const focusedIdx = selectedIdx ?? hoveredIdx;
   const canHoverPointer = typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
+
+  if (isSpectator) {
+    return (
+      <section className="hand-dock relative z-20 flex w-full max-w-[920px] shrink-0 flex-col items-center px-1 sm:px-2 pt-0.5 sm:pt-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-sky-500/45 bg-black/80 px-3.5 py-2 text-xs text-sky-100 shadow-lg">
+          <Eye className="h-4 w-4 text-sky-300" />
+          <span className="font-display tracking-wider text-sky-200">
+            İzleyici Modu · Oyuncuların gizli elleri gizlenir
+          </span>
+          {onLeaveSpectate && (
+            <button
+              type="button"
+              onClick={onLeaveSpectate}
+              className="inline-flex items-center gap-1 rounded border border-rose-500/50 bg-rose-950/75 px-2.5 py-1 text-[0.7rem] font-bold text-rose-100 hover:bg-rose-900"
+            >
+              <LogOut className="h-3 w-3" /> Lobiye Dön
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -65,6 +91,12 @@ export function HandDock({
         ) : (
           <span className="text-[0.55rem] sm:text-[0.58rem] text-stone-400">Hamle bekleniyor</span>
         )}
+        <span className="hidden md:inline-flex items-center gap-1 border-l border-amber-500/25 pl-2 font-sans text-[0.56rem]">
+          <span className="rounded border border-rose-500/50 bg-rose-950/75 px-1 text-rose-200">⚔️ Akın</span>
+          <span className="rounded border border-sky-500/50 bg-sky-950/75 px-1 text-sky-200">🛡️ Savunma</span>
+          <span className="rounded border border-amber-400/50 bg-amber-950/75 px-1 text-amber-200">🎲 +Zar</span>
+          <span className="rounded border border-purple-400/50 bg-purple-950/75 px-1 text-purple-200">🎭 3.Şahıs</span>
+        </span>
       </div>
 
       {player.hand.length === 0 ? (
