@@ -70,10 +70,12 @@ button,
   .mobile-landscape-shell {
     display: grid !important;
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
-    align-items: center;
-    column-gap: 0.5rem;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-items: stretch;
+    column-gap: 0.45rem;
     row-gap: 0.2rem;
+    height: 100%;
+    overflow: hidden;
   }
 
   .mobile-landscape-header {
@@ -82,22 +84,100 @@ button,
     max-width: 100% !important;
   }
 
+  .mobile-landscape-card-strip {
+    grid-column: 2;
+    grid-row: 2;
+    max-width: 100% !important;
+  }
+
   .mobile-landscape-board {
     grid-column: 1;
-    grid-row: 1 / span 3;
+    grid-row: 1 / -1;
+    align-self: center;
   }
 
   .mobile-landscape-dock {
     grid-column: 2;
-    grid-row: 2 / span 2;
-    align-self: stretch;
-    justify-content: flex-end !important;
+    grid-row: 3;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 0.2rem;
     overflow-y: auto;
+    padding-bottom: max(0.15rem, env(safe-area-inset-bottom));
+  }
+
+  .mobile-landscape-actions {
+    display: flex !important;
   }
 
   .board-responsive {
-    width: min(calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 17.5rem));
-    height: min(calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 17.5rem));
+    width: min(calc(100dvh - 0.85rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 19rem));
+    height: min(calc(100dvh - 0.85rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), calc(100vw - 19rem));
+  }
+
+  .center-stage {
+    padding: 0.2rem;
+    gap: 0.15rem;
+  }
+
+  .center-stage .shield-medallion {
+    width: 92%;
+    max-width: 11rem;
+    padding: 0.22rem 0.3rem;
+    gap: 0.1rem;
+    border-width: 1.5px;
+    outline: none;
+  }
+
+  .center-stage .dice-scene {
+    transform: scale(0.5);
+    margin: -12px;
+  }
+
+  .center-stage .war-banner {
+    padding: 0.08rem 0.5rem;
+    font-size: 0.52rem;
+  }
+
+  .center-stage .center-action-row,
+  .center-stage .center-log-box {
+    display: none !important;
+  }
+
+  .hand-empty-box {
+    height: 46px !important;
+    font-size: 0.62rem !important;
+  }
+
+  .hand-scroll-row {
+    padding-top: 0.15rem !important;
+    padding-bottom: 0.1rem !important;
+  }
+
+  .hand-scroll-row .face-up-card {
+    transform: scale(0.84);
+    transform-origin: bottom center;
+    margin: -10px -6px 0;
+  }
+
+  .hand-popover {
+    animation: none !important;
+    top: 50% !important;
+    bottom: auto !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) scale(0.92) !important;
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .preview-portrait-card {
+    display: none !important;
+  }
+
+  .preview-landscape-card {
+    display: flex !important;
   }
 }
 

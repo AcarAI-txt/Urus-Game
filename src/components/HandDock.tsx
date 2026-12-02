@@ -102,11 +102,11 @@ export function HandDock({
       </div>
 
       {player.hand.length === 0 ? (
-        <div className="flex h-[76px] sm:h-[108px] w-full max-w-md items-center justify-center rounded-lg border border-dashed border-amber-500/25 bg-black/35 px-3 text-center text-[0.68rem] sm:text-xs italic text-stone-400">
+        <div className="hand-empty-box flex h-[76px] sm:h-[108px] w-full max-w-md items-center justify-center rounded-lg border border-dashed border-amber-500/25 bg-black/35 px-3 text-center text-[0.68rem] sm:text-xs italic text-stone-400">
           Elinde kart yok — zar sonrası her tur 100 Asker ile kart çekebilirsin.
         </div>
       ) : (
-        <div className="scrollbar-none relative flex w-full max-w-full items-end justify-center gap-1 sm:gap-3 overflow-x-auto sm:overflow-visible px-1 pt-1.5 sm:pt-2 pb-1">
+        <div className="hand-scroll-row scrollbar-none relative flex w-full max-w-full items-end justify-center gap-1 sm:gap-3 overflow-x-auto sm:overflow-visible px-1 pt-1.5 sm:pt-2 pb-1">
           {player.hand.map((cid, i) => {
             const card = cardById(cid);
             if (!card) return null;
@@ -138,7 +138,7 @@ export function HandDock({
                 {/* Hover / Tap Enlarged Portrait Card + Action Bar */}
                 {isFocused && (
                   <div
-                    className="hand-popover fixed bottom-[106px] left-1/2 z-50 flex flex-col items-center rounded-lg border border-amber-400/65 bg-stone-950/95 p-2 shadow-[0_14px_38px_rgba(0,0,0,0.92)] lg:absolute lg:bottom-full lg:left-1/2 lg:mb-2.5 lg:z-40"
+                    className="hand-popover fixed bottom-[106px] left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] flex-col items-center overflow-y-auto rounded-lg border border-amber-400/65 bg-stone-950/95 p-2 shadow-[0_14px_38px_rgba(0,0,0,0.92)] lg:absolute lg:bottom-full lg:left-1/2 lg:mb-2.5 lg:z-40 lg:overflow-visible"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button

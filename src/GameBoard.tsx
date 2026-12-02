@@ -11163,9 +11163,9 @@ export function GameBoard() {
 
           return (
             <>
-              {/* Mobil Kart Gösterimi (HUD altına temizce oturur, tahtayı veya zarı kapatmaz) */}
+              {/* Mobil Kart Gösterimi (Dikeyde başlık altı, yatayda sağ panelde) */}
               <div
-                className="mobile-landscape-header pointer-events-auto flex w-full max-w-[600px] items-center justify-center gap-1.5 px-1 lg:hidden"
+                className="mobile-landscape-card-strip pointer-events-auto flex w-full max-w-[600px] items-center justify-center gap-1.5 px-1 lg:hidden"
                 aria-live="polite"
                 aria-label="Son Oynanan Kartlar"
               >
@@ -11490,7 +11490,7 @@ export function GameBoard() {
               </div>
             </div>
 
-            <div className="relative z-[1] flex flex-wrap justify-center gap-1 sm:gap-2 px-1">
+            <div className="center-action-row relative z-[1] flex flex-wrap justify-center gap-1 sm:gap-2 px-1">
               <button
                 className="btn-rune"
                 onClick={mpRole === "guest" ? () => sendRemoteAct("top:roll") : roll}
@@ -11536,7 +11536,7 @@ export function GameBoard() {
               </button>
             </div>
             {log[0] && (
-              <div className="relative z-[1] max-w-[95%] sm:max-w-md rounded border border-amber-500/35 bg-black/60 px-2 sm:px-3 py-0.5 sm:py-1 text-center text-[0.58rem] sm:text-[0.72rem] text-parchment shadow line-clamp-2">
+              <div className="center-log-box relative z-[1] max-w-[95%] sm:max-w-md rounded border border-amber-500/35 bg-black/60 px-2 sm:px-3 py-0.5 sm:py-1 text-center text-[0.58rem] sm:text-[0.72rem] text-parchment shadow line-clamp-2">
                 {log[0].text}
               </div>
             )}
@@ -11604,7 +11604,58 @@ export function GameBoard() {
             else mpModalActsRef.current[key]?.();
           };
           return (
-            <div className="mobile-landscape-dock flex w-full justify-center">
+            <div className="mobile-landscape-dock flex w-full flex-col items-center gap-1">
+              {/* Yatay Mobilde Sağ Panelde Aksiyon Butonları & Son Hamle (Sol tahtayı boğmaz) */}
+              <div className="mobile-landscape-actions hidden w-full flex-col items-center gap-1">
+                <div className="flex flex-wrap items-center justify-center gap-1">
+                  <button
+                    className="btn-rune px-2 py-1 text-[0.64rem]"
+                    onClick={mpRole === "guest" ? () => sendRemoteAct("top:roll") : roll}
+                    disabled={phase !== "roll" || !humanTurn}
+                  >
+                    <Dices className="h-3 w-3" /> Zar At
+                  </button>
+                  <button
+                    className="btn-rune px-2 py-1 text-[0.64rem]"
+                    onClick={mpRole === "guest" ? () => sendRemoteAct("top:buyCard") : buyCard}
+                    disabled={!canBuyCardNow || !humanTurn}
+                  >
+                    <Scroll className="h-3 w-3" /> Kart (100)
+                  </button>
+                  {normalCitiesOwned.length >= 3 && emptyHolyCities.length > 0 && (
+                    <button
+                      className="btn-rune px-2 py-1 text-[0.64rem]"
+                      disabled={!canHolyTradeNow}
+                      onClick={() => {
+                        if (mpRole === "guest") {
+                          sendRemoteAct("top:holyTrade");
+                          return;
+                        }
+                        afterRef.current = phase === "roll" ? "roll" : "end";
+                        openModal({
+                          kind: "holyTrade",
+                          selectedNormal: normalCitiesOwned.length === 3 ? normalCitiesOwned : [],
+                          targetHoly: emptyHolyCities.length === 1 ? emptyHolyCities[0] : null,
+                        });
+                      }}
+                    >
+                      <Star className="h-3 w-3 text-gold" /> Takas
+                    </button>
+                  )}
+                  <button
+                    className="btn-rune btn-blood px-2 py-1 text-[0.64rem]"
+                    onClick={mpRole === "guest" ? () => sendRemoteAct("top:endTurn") : endTurn}
+                    disabled={phase !== "end" || !humanTurn}
+                  >
+                    <Swords className="h-3 w-3" /> Bitir
+                  </button>
+                </div>
+                {log[0] && (
+                  <div className="w-full truncate rounded border border-amber-500/30 bg-black/60 px-2 py-0.5 text-center text-[0.58rem] text-parchment">
+                    {log[0].text}
+                  </div>
+                )}
+              </div>
               <HandDock
                 player={dockPlayer}
                 handPlayable={dockHandPlayable}
