@@ -165,7 +165,7 @@ export type Modal =
   | { kind: "buminHibe"; cfg: DuelConfig; asked: number[]; currentIdx: number }
   | { kind: "discardPick"; targetPlayer: number; count: number; reason: string }
   | { kind: "handLimit"; player: number; forDraw?: boolean; returnPhase: "roll" | "end" }
-  | { kind: "cardReaction"; caster: number; cardId: string; eligibleRivals: number[] }
+  | { kind: "cardReaction"; caster: number; cardId: string; eligibleRivals: number[]; targetHint?: string }
   | { kind: "kervanReaction"; earner: number; eligibleRivals: number[] }
   | { kind: "sahteFermanReaction"; payer: number; creditor: number; amount: number; reason: string }
   | { kind: "akinCancelReaction"; cfg: DuelConfig }
@@ -374,8 +374,14 @@ export function findMostValuableOwnedCities(pi: number, owners: Record<number, C
   return owned.filter((id) => score(id) === maxScore);
 }
 
-export function findLeastCityPlayers(players: Player[], owners: Record<number, CityState>): number[] {
-  const counts = players.map((p) => ({
+export function findLeastCityPlayers(
+  players: Player[],
+  owners: Record<number, CityState>,
+  activeSeats?: Record<number, boolean>,
+): number[] {
+  const activeList = activeSeats ? players.filter((p) => activeSeats[p.id] !== false) : players;
+  const pool = activeList.length > 0 ? activeList : players;
+  const counts = pool.map((p) => ({
     id: p.id,
     count: getOwnedCities(p.id, owners).length,
   }));

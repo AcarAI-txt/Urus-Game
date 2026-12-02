@@ -729,13 +729,29 @@ wss.on("connection", (ws) => {
       }
 
       room.started = true;
+      const usedNames = new Set(
+        room.seats
+          .filter((s) => s.seat < room.maxPlayers && Boolean(s.ws || s.token) && s.name)
+          .map((s) => String(s.name).trim().toLowerCase()),
+      );
+      const fallbackPool = ["Börü Han", "Tomris Hatun", "Alp Er Tunga", "Bilge Kağan", "Mete Han", "Kürşad Kağan", "Atilla Han", "Oğuz Kağan"];
+      const pickUniqueAiName = (seatIdx) => {
+        const preferred = DEFAULT_AI_NAMES[seatIdx];
+        if (preferred && !usedNames.has(preferred.toLowerCase())) {
+          usedNames.add(preferred.toLowerCase());
+          return preferred;
+        }
+        const alt = fallbackPool.find((n) => !usedNames.has(n.toLowerCase())) ?? `Kağan ${seatIdx + 1}`;
+        usedNames.add(alt.toLowerCase());
+        return alt;
+      };
       const roster = room.seats.map((s) => {
         const inRoom = s.seat < room.maxPlayers;
         const isHuman = inRoom && Boolean(s.ws || s.token);
         const shouldFillAi = inRoom && !isHuman && room.fillWithAi;
         return {
           seat: s.seat,
-          name: isHuman && s.name ? s.name : DEFAULT_AI_NAMES[s.seat],
+          name: isHuman && s.name ? s.name : pickUniqueAiName(s.seat),
           isAi: shouldFillAi,
           active: isHuman || shouldFillAi,
         };

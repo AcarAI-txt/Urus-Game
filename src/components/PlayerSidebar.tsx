@@ -329,7 +329,7 @@ export function PlayerSidebar({
       </div>
 
       {/* Alt Ferman: Kompakt Kronolojik Vakayiname + Kutsal Şehirler */}
-      <div className="ferman-scroll flex flex-1 min-h-0 flex-col gap-2">
+      <div className="ferman-scroll flex shrink-0 flex-col gap-2">
         <h2 className="ferman-heading flex items-center gap-1.5 font-display text-xs font-bold tracking-[0.18em] uppercase">
           <Scroll className="h-3.5 w-3.5" /> Vakayiname
         </h2>
@@ -341,10 +341,10 @@ export function PlayerSidebar({
           ))}
         </ul>
 
-        <h2 className="ferman-heading mt-auto flex items-center gap-1.5 font-display text-xs font-bold tracking-[0.18em] uppercase">
+        <h2 className="ferman-heading mt-1 flex items-center gap-1.5 font-display text-xs font-bold tracking-[0.18em] uppercase">
           <Star className="h-3.5 w-3.5 fill-[#8b5a14] text-[#4f1c0b]" /> Kutsal Şehirler ({holy.length})
         </h2>
-        <ul className="grid grid-cols-2 gap-1 text-xs">
+        <ul className="grid grid-cols-2 gap-1 text-xs pb-1">
           {holy.map((id) => {
             const o = owners[id].owner;
             return (
@@ -377,7 +377,11 @@ export function PlayerSidebar({
           onClick={onCloseMobile}
         >
           <aside
-            className="sidebar-leather relative flex h-[100dvh] w-[min(90vw,22rem)] flex-col gap-2 overflow-y-auto shadow-[0_0_40px_rgba(0,0,0,0.95)]"
+            className="sidebar-leather relative flex h-[100dvh] w-[min(92vw,23rem)] flex-col gap-2 overflow-y-auto shadow-[0_0_40px_rgba(0,0,0,0.95)]"
+            style={{
+              paddingTop: "max(0.85rem, env(safe-area-inset-top))",
+              paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))",
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             {sidebarContent}

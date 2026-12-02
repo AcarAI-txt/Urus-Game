@@ -12,7 +12,9 @@ import {
   Flame,
   Flag,
   Landmark,
+  Maximize2,
   Menu,
+  Minimize2,
   Mountain,
   Pause,
   Scroll,
@@ -290,6 +292,35 @@ export function GameBoard() {
   const [previewCardId, setPreviewCardId] = useState<string | null>(null);
   const [flashSq, setFlashSq] = useState<number | null>(null);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [iosFsHint, setIosFsHint] = useState(false);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+      }
+      const el = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void> | void;
+      };
+      if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      } else if (el.webkitRequestFullscreen) {
+        await el.webkitRequestFullscreen();
+      } else {
+        setIosFsHint((v) => !v);
+      }
+    } catch {
+      setIosFsHint((v) => !v);
+    }
+  }
 
   const [mpRole, setMpRole] = useState<"solo" | "host" | "guest" | "spectator">("solo");
   const [mpSeat, setMpSeat] = useState<number>(3);
@@ -311,7 +342,7 @@ export function GameBoard() {
       return "Bilge Kağan";
     }
   });
-  const TURN_TIME_SECONDS = 45;
+  const TURN_TIME_SECONDS = 25;
   const [turnSeconds, setTurnSeconds] = useState<number>(TURN_TIME_SECONDS);
   const [syncedTimerPaused, setSyncedTimerPaused] = useState<boolean>(false);
   const wasTimerPausedRef = useRef<boolean>(false);
@@ -850,6 +881,22 @@ export function GameBoard() {
     updatePlayers((ps) => ps.map((p, i) => (i === pi ? { ...p, hand: [...p.hand, cid] } : p)));
   }
 
+  const isDiceReactableCard = (card: CardDef | undefined): boolean => {
+    if (!card) return false;
+    return (
+      isZarModCard(card) ||
+      hasEffect(card, "zar") ||
+      hasEffect(card, "zar_kendi") ||
+      hasEffect(card, "zar_rakip") ||
+      hasEffect(card, "savunan_zar_kayip") ||
+      card.id === "yeni-tata-duende" ||
+      card.id === "yeni-hinkir-munkur" ||
+      card.id === "yeni-ayihilar" ||
+      card.id === "ekn-gok-tengri-kudreti" ||
+      card.id === "yeni-cengizhan"
+    );
+  };
+
   // ---------- Red / X / Yasak Ferman / Çelik Ayna Tepki Zinciri ----------
   function pushCardReaction(
     caster: number,
@@ -858,6 +905,8 @@ export function GameBoard() {
     onNegated: (deletedByX: boolean) => void,
     forbidRedX = false,
     onReflect?: (reflectorId: number) => void,
+    targetHint?: string,
+    blockedSeat?: number,
   ) {
     const role = reactionStackRef.current.length > 0 ? "reaction" : "primary";
 
@@ -867,15 +916,24 @@ export function GameBoard() {
       return;
     }
 
+    const playedCardDef = cardById(cardId);
+    const allowTilsim = isDiceReactableCard(playedCardDef);
+    const resolvedHint =
+      targetHint ??
+      (duelTempRef.current
+        ? `⚔️ Savaş İçi Kart: ${playersRef.current[duelTempRef.current.cfg.atk].name} vs ${playersRef.current[duelTempRef.current.cfg.def].name}`
+        : undefined);
+
     const eligibleRivals =
       cardId === "kan-sarhosluğu"
         ? playersRef.current
-            .filter((p) => p.id !== caster && activeSeatsRef.current[p.id] !== false && p.soldiers >= 800 && p.noCardPlayTurns === 0)
+            .filter((p) => p.id !== caster && p.id !== blockedSeat && activeSeatsRef.current[p.id] !== false && p.soldiers >= 800 && p.noCardPlayTurns === 0)
             .map((p) => p.id)
         : playersRef.current
             .filter(
               (p) =>
                 p.id !== caster &&
+                p.id !== blockedSeat &&
                 activeSeatsRef.current[p.id] !== false &&
                 p.noCardPlayTurns === 0 &&
                 p.hand.some(
@@ -884,7 +942,7 @@ export function GameBoard() {
                     h === "iptal-x" ||
                     h === "tepki-yasak-ferman" ||
                     h === "celik-ayna" ||
-                    (h === "karanlik-tilsim" && Boolean(cardById(cardId)?.effect.some((e) => e.t === "zar" || e.t === "zar_kendi" || e.t === "zar_rakip"))),
+                    (h === "karanlik-tilsim" && allowTilsim),
                 ),
             )
             .map((p) => p.id);
@@ -897,7 +955,7 @@ export function GameBoard() {
 
     stageCard(caster, cardId, role, 3000);
     reactionStackRef.current.push({ caster, cardId, onAllow, onNegated, onReflect });
-    setModal({ kind: "cardReaction", caster, cardId, eligibleRivals });
+    setModal({ kind: "cardReaction", caster, cardId, eligibleRivals, targetHint: resolvedHint });
     setPhase("modal");
   }
 
@@ -908,6 +966,8 @@ export function GameBoard() {
     onCancelFinish?: () => void,
     forbidRedX = false,
     onReflect?: (reflectorId: number) => void,
+    targetHint?: string,
+    blockedSeat?: number,
   ) {
     const cid = removeCardFromHand(caster, cardIdx);
     if (!cid) return;
@@ -934,7 +994,7 @@ export function GameBoard() {
         };
         // Son Sahne kontrolü (iptal anında akın başlatan kart)
         const sonSahneHolder = playersRef.current.find(
-          (p) => p.id !== caster && p.hand.includes("son-sahne") && getRivalCities(p.id, ownersRef.current).length > 0,
+          (p) => p.id !== caster && activeSeatsRef.current[p.id] !== false && p.hand.includes("son-sahne") && getRivalCities(p.id, ownersRef.current).length > 0,
         );
         if (sonSahneHolder && cid !== "son-sahne") {
           sonSahneContRef.current = finishCancel;
@@ -945,6 +1005,8 @@ export function GameBoard() {
       },
       forbidRedX,
       onReflect,
+      targetHint,
+      blockedSeat,
     );
   }
 
@@ -1000,21 +1062,24 @@ export function GameBoard() {
       addLog(`🪞 Çelik Ayna! ${playersRef.current[layer.caster].name}'in “${cardById(layer.cardId)?.name}” etkisi kendine yönlendirildi!`);
       if (duelTempRef.current) {
         const prev = duelTempRef.current;
-        duelTempRef.current = null;
         const orig = cardById(layer.cardId);
         if (orig) {
           const deltas = getZarDeltas(orig);
-          const nextCfg = { ...prev.cfg };
-          if (layer.caster === nextCfg.atk) {
-            nextCfg.defBonus += deltas.self;
-            nextCfg.atkBonus += deltas.enemy;
-          } else {
-            nextCfg.atkBonus += deltas.self;
-            nextCfg.defBonus += deltas.enemy;
+          if (deltas.self !== 0 || deltas.enemy !== 0) {
+            duelTempRef.current = null;
+            const nextCfg = { ...prev.cfg };
+            if (layer.caster === nextCfg.atk) {
+              nextCfg.defBonus += deltas.self;
+              nextCfg.atkBonus += deltas.enemy;
+            } else {
+              nextCfg.atkBonus += deltas.self;
+              nextCfg.defBonus += deltas.enemy;
+            }
+            if (prev.rolls.length === 4) setDuelUnlockAt(Date.now() + 7000);
+            setModal({ ...prev, cfg: nextCfg });
+            setPhase("modal");
+            return;
           }
-          setModal({ ...prev, cfg: nextCfg });
-          setPhase("modal");
-          return;
         }
       }
       if (layer.onReflect) {
@@ -1032,22 +1097,25 @@ export function GameBoard() {
       addLog(`🔮 Karanlık Tılsım! ${playersRef.current[layer.caster].name}'in zar kartı tersine çevrildi!`);
       if (duelTempRef.current) {
         const prev = duelTempRef.current;
-        duelTempRef.current = null;
         const orig = cardById(layer.cardId);
         if (orig) {
           const deltas = getZarDeltas(orig);
-          const nextCfg = { ...prev.cfg };
-          // Etki tersine döner: + puanlar rakibe, - puanlar oyuncuya gider
-          if (layer.caster === nextCfg.atk) {
-            nextCfg.defBonus += deltas.self;
-            nextCfg.atkBonus += deltas.enemy;
-          } else {
-            nextCfg.atkBonus += deltas.self;
-            nextCfg.defBonus += deltas.enemy;
+          if (deltas.self !== 0 || deltas.enemy !== 0) {
+            duelTempRef.current = null;
+            const nextCfg = { ...prev.cfg };
+            // Etki tersine döner: + puanlar rakibe, - puanlar oyuncuya gider
+            if (layer.caster === nextCfg.atk) {
+              nextCfg.defBonus += deltas.self;
+              nextCfg.atkBonus += deltas.enemy;
+            } else {
+              nextCfg.atkBonus += deltas.self;
+              nextCfg.defBonus += deltas.enemy;
+            }
+            if (prev.rolls.length === 4) setDuelUnlockAt(Date.now() + 7000);
+            setModal({ ...prev, cfg: nextCfg });
+            setPhase("modal");
+            return;
           }
-          setModal({ ...prev, cfg: nextCfg });
-          setPhase("modal");
-          return;
         }
       }
       layer.onNegated(false);
@@ -1776,7 +1844,7 @@ export function GameBoard() {
     if (card.id === "yeni-kavim-gocu") return openModal({ kind: "kavimGocu", idx });
     if (card.id === "yeni-baba-yaga") return openModal({ kind: "babaYagaPick", idx });
     if (card.id === "eko-iskan") {
-      const tiedPlayers = findLeastCityPlayers(playersRef.current, ownersRef.current);
+      const tiedPlayers = findLeastCityPlayers(playersRef.current, ownersRef.current, activeSeatsRef.current);
       return openModal({
         kind: "iskan",
         tiedPlayers,
@@ -2775,6 +2843,7 @@ export function GameBoard() {
       undefined,
       false,
       (reflectorId) => applyTargetedEffect(reflectorId, pi),
+      `🎯 Hedef: ${playersRef.current[targetId].name}`,
     );
   }
 
@@ -2955,7 +3024,7 @@ export function GameBoard() {
 
       // Bumin Kağan gönüllü hibe
       if (card && card.id === "akin-bumin-kagan") {
-        const others = playersRef.current.filter((p) => p.id !== atk && p.soldiers >= 100).map((p) => p.id);
+        const others = playersRef.current.filter((p) => p.id !== atk && activeSeatsRef.current[p.id] !== false && p.soldiers >= 100).map((p) => p.id);
         if (others.length > 0) {
           openModal({ kind: "buminHibe", cfg, asked: others, currentIdx: 0 });
           return;
@@ -2977,7 +3046,8 @@ export function GameBoard() {
 
     if (cardIdx !== undefined && cardId) {
       const sourceCard = cardById(cardId);
-      const forbidRedX = sourceCard ? hasEffect(sourceCard, "red_x_yasak") || hasEffect(sourceCard, "savunan_red_x_yasak") : false;
+      const fullBlockRedX = sourceCard ? hasEffect(sourceCard, "red_x_yasak") : false;
+      const defOnlyBlock = sourceCard && hasEffect(sourceCard, "savunan_red_x_yasak") ? def : undefined;
       playWithReaction(
         atk,
         cardIdx,
@@ -2987,7 +3057,10 @@ export function GameBoard() {
           launchWithCfg(cfg);
         },
         () => finishInterruptedAkin(),
-        forbidRedX,
+        fullBlockRedX,
+        undefined,
+        `🎯 Saldırı Hedefi: ${playersRef.current[def].name} (${boardData[effectiveSq].name})`,
+        defOnlyBlock,
       );
       return;
     }
@@ -5214,7 +5287,7 @@ export function GameBoard() {
         mpBtn(`react-pass-${rid}`, () => allowTopCardReaction(rid));
         if (aiPlayers[rid]) return;
         const isSarhosluk = modal.cardId === "kan-sarhosluğu";
-        const isZarCard = Boolean(c?.effect.some((e) => e.t === "zar" || e.t === "zar_kendi" || e.t === "zar_rakip"));
+        const isZarCard = isDiceReactableCard(c);
         mpBtn(`react-${rid}-kan-sarhoslugu-800`, () => counterTopCardReaction(rid, "kan-sarhoslugu-800"));
         if (!isSarhosluk) {
           mpBtn(`react-${rid}-iptal-red`, () => counterTopCardReaction(rid, "iptal-red"));
@@ -5236,6 +5309,11 @@ export function GameBoard() {
               </span>
             )}
           </div>
+          {modal.targetHint && (
+            <div className="rounded border border-amber-400/50 bg-amber-950/70 px-2.5 py-1 text-center text-xs font-semibold text-amber-100">
+              {modal.targetHint}
+            </div>
+          )}
           {stagedCards.length > 0 ? (
             <div className="flex flex-wrap items-center justify-center gap-2">
               {stagedCards.map((sc, sIdx) => {
@@ -5269,7 +5347,7 @@ export function GameBoard() {
                 const hasX = !isSarhosluk && players[rid].hand.includes("iptal-x");
                 const hasYasak = !isSarhosluk && players[rid].hand.includes("tepki-yasak-ferman");
                 const hasAyna = !isSarhosluk && players[rid].hand.includes("celik-ayna");
-                const isZarCard = Boolean(c?.effect.some((e) => e.t === "zar" || e.t === "zar_kendi" || e.t === "zar_rakip"));
+                const isZarCard = isDiceReactableCard(c);
                 const hasTilsim = !isSarhosluk && isZarCard && players[rid].hand.includes("karanlik-tilsim");
 
                 return (
@@ -6890,7 +6968,18 @@ export function GameBoard() {
           return !done && actor === def;
         }
         if (c.id === "yeni-gulyabani") return rolls.length === 0 && actor === def;
-        if (c.id === "yeni-yuvha") return !done && actor === def && (cfg.atkBonus > 0 || !kale);
+        if (c.id === "yeni-yuvha") {
+          return (
+            !done &&
+            actor === def &&
+            (cfg.atkBonus > 0 ||
+              !kale ||
+              Boolean(cfg.cardId) ||
+              cfg.atkRollMinMaxMode !== undefined ||
+              cfg.winStealSoldiers > 0 ||
+              cfg.winBankBonus > 0)
+          );
+        }
         if (c.olay === "zar_oncesi") return !done;
         if (c.olay === "zar_sonrasi") return done;
         if (c.set === "Zar A") return true;
@@ -7731,12 +7820,13 @@ export function GameBoard() {
 
       case "gokboruTakas": {
         title = "Gökbörü'nün İzi";
+        const activeList = players.filter((p) => activeSeats[p.id] !== false);
         if (modal.p1 === null) {
           text = "Yer değiştirecek 1. oyuncuyu seç:";
           body = (
             <>
               <div className="flex flex-wrap justify-center gap-2">
-                {players.map((p) => playerBtn(p.id, () => setModal({ ...modal, p1: p.id })))}
+                {activeList.map((p) => playerBtn(p.id, () => setModal({ ...modal, p1: p.id })))}
               </div>
               {cancelBtn}
             </>
@@ -7746,7 +7836,7 @@ export function GameBoard() {
           body = (
             <>
               <div className="flex flex-wrap justify-center gap-2">
-                {players
+                {activeList
                   .filter((p) => p.id !== modal.p1)
                   .map((p) =>
                     playerBtn(p.id, () => {
@@ -7776,7 +7866,7 @@ export function GameBoard() {
             <>
               <div className="flex flex-wrap justify-center gap-2">
                 {players
-                  .filter((p) => p.id !== turn && p.id !== modal.p1)
+                  .filter((p) => p.id !== turn && p.id !== modal.p1 && activeSeats[p.id] !== false)
                   .map((p) =>
                     playerBtn(p.id, () =>
                       modal.p1 === null ? setModal({ ...modal, p1: p.id }) : setModal({ ...modal, p2: p.id }),
@@ -8017,15 +8107,16 @@ export function GameBoard() {
       }
 
       case "geceBaskini": {
-        const done = modal.rolls.length === players.length;
+        const activeList = players.filter((p) => activeSeats[p.id] !== false);
+        const done = modal.rolls.length === activeList.length;
         title = "Gece Baskını";
         text = "Her oyuncu 1 zar atar; en az atan rakibin seçilen şehrinin yarım kirası alınır.";
         body = (
           <div className="flex flex-col items-center gap-2">
             <div className="flex flex-wrap justify-center gap-2 text-xs">
-              {players.map((p, i) => (
+              {activeList.map((p, idx) => (
                 <span key={p.id} className="rounded border border-amber-500/30 px-2 py-1">
-                  {p.name.split(" ")[0]}: {modal.rolls[i] ?? "–"}
+                  {p.name.split(" ")[0]}: {modal.rolls[idx] ?? "–"}
                 </span>
               ))}
             </div>
@@ -8034,16 +8125,18 @@ export function GameBoard() {
                 className="btn-rune"
                 onClick={() => setModal({ ...modal, rolls: [...modal.rolls, 1 + Math.floor(Math.random() * 6)] })}
               >
-                {players[modal.rolls.length].name} Zarı At
+                {activeList[modal.rolls.length].name} Zarı At
               </button>
             ) : (
               <button
                 className="btn-rune"
                 onClick={() => {
                   playWithReaction(turn, modal.idx, () => {
-                    const rivals = players.filter((p) => p.id !== turn);
-                    const minR = Math.min(...rivals.map((p) => modal.rolls[p.id]));
-                    const loser = rivals.find((p) => modal.rolls[p.id] === minR)!;
+                    const rollBySeat = new Map<number, number>();
+                    activeList.forEach((p, idx) => rollBySeat.set(p.id, modal.rolls[idx]));
+                    const rivals = activeList.filter((p) => p.id !== turn);
+                    const minR = Math.min(...rivals.map((p) => rollBySeat.get(p.id) ?? 6));
+                    const loser = rivals.find((p) => (rollBySeat.get(p.id) ?? 6) === minR)!;
                     const lCities = getOwnedCities(loser.id, ownersRef.current);
                     if (lCities.length > 0) {
                       const c = ownersRef.current[lCities[0]];
@@ -9088,11 +9181,18 @@ export function GameBoard() {
     setGameMode("normal");
     setLobbyOpen(false);
     setShowHome(false);
+    const lowName = playerName.trim().toLowerCase();
     newGame({
-      names: { 0: "Börü Han", 1: "Tomris Hatun", 2: "Alp Er Tunga", 3: playerName, 4: "Mete Han" },
+      names: {
+        0: lowName === "börü han" ? "Kürşad Kağan" : "Börü Han",
+        1: lowName === "tomris hatun" ? "Umay Hatun" : "Tomris Hatun",
+        2: lowName === "alp er tunga" ? "Oğuz Kağan" : "Alp Er Tunga",
+        3: playerName,
+        4: lowName === "mete han" ? "Atilla Han" : "Mete Han",
+      },
       activeMap: { 0: true, 1: true, 2: true, 3: true, 4: false },
       aiMap: { ...DEFAULT_AI_PLAYERS },
-      initialLog: `🤖 Yapay Zeka Seferi: ${playerName} (Sen) vs Börü Han, Tomris Hatun ve Alp Er Tunga!`,
+      initialLog: `🤖 Yapay Zeka Seferi: ${playerName} (Sen) vs Yapay Zeka Kağanları!`,
     });
   }
 
@@ -9357,7 +9457,7 @@ export function GameBoard() {
   useEffect(() => {
     if (showHome || lobbyOpen || mpRole === "guest" || mpRole === "spectator" || isTurnTimerPaused || turnSeconds > 0) return;
     if (phase === "roll") {
-      addLog(`⏱️ ${playersRef.current[turn].name} 45 sn hamle yapmadı — zar otomatik atıldı!`);
+      addLog(`⏱️ ${playersRef.current[turn].name} 25 sn hamle yapmadı — zar otomatik atıldı!`);
       roll();
     } else if (phase === "end") {
       addLog(`⏱️ ${playersRef.current[turn].name} tur süresi doldu — sıra geçiyor.`);
@@ -9879,7 +9979,18 @@ export function GameBoard() {
           if (c.id === "yeni-cerberus") return actor === def && !done && !modal.cerberusDice && cfg.defRollMinMaxMode !== "3pickHigh2";
           if (c.id === "yeni-albis" || c.id === "yeni-minotaur" || c.id === "yeni-alparslan-pususu" || c.id === "yeni-demirkiynak") return !done && actor === def;
           if (c.id === "yeni-gulyabani") return rolls.length === 0 && actor === def;
-          if (c.id === "yeni-yuvha") return !done && actor === def && (cfg.atkBonus > 0 || !kale);
+          if (c.id === "yeni-yuvha") {
+          return (
+            !done &&
+            actor === def &&
+            (cfg.atkBonus > 0 ||
+              !kale ||
+              Boolean(cfg.cardId) ||
+              cfg.atkRollMinMaxMode !== undefined ||
+              cfg.winStealSoldiers > 0 ||
+              cfg.winBankBonus > 0)
+          );
+        }
           if (c.olay === "zar_oncesi") return !done;
           if (c.olay === "zar_sonrasi") return done;
           if (c.set === "Zar A") return true;
@@ -10019,7 +10130,7 @@ export function GameBoard() {
         }
         case "bolVeYonetSplit": {
           if (!aiPlayers[modal.caster]) return;
-          const rivals = players.filter((p) => p.id !== modal.caster).sort((a, b) => a.soldiers - b.soldiers);
+          const rivals = players.filter((p) => p.id !== modal.caster && activeSeats[p.id] !== false).sort((a, b) => a.soldiers - b.soldiers);
           const rec = rivals[0];
           if (rec) {
             updatePlayers((ps) => ps.map((pl, i) => (i === rec.id ? { ...pl, soldiers: pl.soldiers + modal.half } : pl)));
@@ -10093,7 +10204,7 @@ export function GameBoard() {
         }
         case "manip": {
           if (!aiPlayers[turn]) return;
-          const rivals = players.filter((p) => p.id !== turn);
+          const rivals = players.filter((p) => p.id !== turn && activeSeats[p.id] !== false);
           const atkPick = rivals.find((p) => getRivalCities(p.id, owners).length > 0);
           if (atkPick) {
             const targets = getRivalCities(atkPick.id, owners);
@@ -10572,8 +10683,9 @@ export function GameBoard() {
         }
         case "gokboruTakas": {
           if (!aiPlayers[turn]) return;
+          const activeList = players.filter((p) => activeSeats[p.id] !== false);
           const p1 = modal.p1 ?? turn;
-          const p2 = players.find((p) => p.id !== p1)?.id ?? (p1 + 1) % players.length;
+          const p2 = activeList.find((p) => p.id !== p1)?.id ?? activeList[0]?.id ?? p1;
           playWithReaction(turn, modal.idx, () => {
             const pos1 = playersRef.current[p1].position;
             const pos2 = playersRef.current[p2].position;
@@ -10584,7 +10696,7 @@ export function GameBoard() {
         }
         case "kanDavasi": {
           if (!aiPlayers[turn]) return;
-          const rivals = players.filter((p) => p.id !== turn);
+          const rivals = players.filter((p) => p.id !== turn && activeSeats[p.id] !== false);
           if (modal.p1 === null) setModal({ ...modal, p1: rivals[0].id });
           else if (modal.p2 === null) setModal({ ...modal, p2: rivals[1]?.id ?? rivals[0].id });
           else if (modal.rolls1.length < 2) setModal({ ...modal, rolls1: [...modal.rolls1, 1 + Math.floor(Math.random() * 6)] });
@@ -10646,13 +10758,16 @@ export function GameBoard() {
         }
         case "geceBaskini": {
           if (!aiPlayers[turn]) return;
-          if (modal.rolls.length < players.length) {
+          const activeList = players.filter((p) => activeSeats[p.id] !== false);
+          if (modal.rolls.length < activeList.length) {
             setModal({ ...modal, rolls: [...modal.rolls, 1 + Math.floor(Math.random() * 6)] });
           } else {
             playWithReaction(turn, modal.idx, () => {
-              const rivals = players.filter((p) => p.id !== turn);
-              const minR = Math.min(...rivals.map((p) => modal.rolls[p.id]));
-              const loser = rivals.find((p) => modal.rolls[p.id] === minR)!;
+              const rollBySeat = new Map<number, number>();
+              activeList.forEach((p, idx) => rollBySeat.set(p.id, modal.rolls[idx]));
+              const rivals = activeList.filter((p) => p.id !== turn);
+              const minR = Math.min(...rivals.map((p) => rollBySeat.get(p.id) ?? 6));
+              const loser = rivals.find((p) => (rollBySeat.get(p.id) ?? 6) === minR)!;
               const lCities = getOwnedCities(loser.id, ownersRef.current);
               if (lCities.length > 0) {
                 const c = ownersRef.current[lCities[0]];
@@ -10874,10 +10989,10 @@ export function GameBoard() {
         </div>
       </div>
 
-      {/* Sol Alan: Mobilde Üst Kompakt HUD + Kare Tahta + Altta El Destesi */}
-      <div className="relative z-[2] flex min-w-0 flex-1 flex-col items-center justify-between gap-1">
+      {/* Sol Alan: Mobilde Üst Kompakt HUD + Kare Tahta + Altta El Destesi (Yatay modda yan yana) */}
+      <div className="mobile-landscape-shell relative z-[2] flex min-w-0 flex-1 flex-col items-center justify-between gap-1">
         {isSpectator && (
-          <div className="z-40 flex w-full max-w-[600px] items-center justify-between gap-2 rounded-md border border-sky-400/70 bg-sky-950/90 px-3 py-1.5 text-[0.7rem] text-sky-100 shadow">
+          <div className="z-40 flex w-full max-w-[600px] items-center justify-between gap-2 rounded-md border border-sky-400/70 bg-sky-950/90 px-3 py-1.5 text-[0.7rem] text-sky-100 shadow lg:hidden">
             <span>👁️ Canlı Maç İzleniyor ({roomInfo?.code ?? "Oda"}) — Sadece İzleme Modu</span>
             <button
               type="button"
@@ -10907,27 +11022,27 @@ export function GameBoard() {
           </div>
         )}
         {/* Mobil Kompakt Üst Çubuk & 4 Han Özeti (< 1024px) */}
-        <header className="flex w-full max-w-[600px] shrink-0 flex-col gap-1 lg:hidden">
-          <div className="flex items-center justify-between gap-1.5 rounded-md border border-amber-500/30 bg-black/75 px-2 py-1 shadow">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-display text-xs font-bold tracking-[0.2em] text-gold">URUŞ</span>
+        <header className="mobile-landscape-header flex w-full max-w-[600px] shrink-0 flex-col gap-1 lg:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-1 rounded-md border border-amber-500/30 bg-black/75 px-2 py-1 shadow">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-display text-xs font-bold tracking-[0.18em] text-gold">URUŞ</span>
               {gameMode === "ranked" && (
-                <span className="rounded border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[0.55rem] font-bold text-gold uppercase">
-                  Dereceli
+                <span className="rounded border border-amber-400/60 bg-amber-500/20 px-1 py-0.5 text-[0.52rem] font-bold text-gold uppercase">
+                  Der
                 </span>
               )}
-              <span className="inline-flex items-center gap-0.5 rounded border border-amber-500/35 bg-amber-950/50 px-1.5 py-0.5 text-[0.6rem] text-gold">
+              <span className="inline-flex items-center gap-0.5 rounded border border-amber-500/35 bg-amber-950/50 px-1 py-0.5 text-[0.58rem] text-gold">
                 <Coins className="h-2.5 w-2.5" /> {bankPool}
               </span>
-              <span className="text-[0.58rem] text-parchment/80">
-                Deste {deckSize}
+              <span className="text-[0.56rem] text-parchment/80">
+                D:{deckSize}
               </span>
               {!aiPlayers[turn] && winner === null && (
                 <span
                   className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-[0.56rem] font-bold ${
                     displayedTimerPaused
                       ? "border-amber-500/45 bg-amber-950/60 text-amber-200"
-                      : turnSeconds <= 10
+                      : turnSeconds <= 8
                         ? "animate-pulse border-rose-400/80 bg-rose-950/80 text-rose-200"
                         : "border-emerald-500/45 bg-emerald-950/55 text-emerald-200"
                   }`}
@@ -10940,8 +11055,17 @@ export function GameBoard() {
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={toggleFullscreen}
+                className="btn-rune px-1.5 py-0.5 text-[0.56rem] min-h-[28px]"
+                title={isFullscreen ? "Tam Ekrandan Çık" : "Tam Ekran"}
+                aria-label={isFullscreen ? "Tam Ekrandan Çık" : "Tam Ekran"}
+              >
+                {isFullscreen ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+              </button>
+              <button
+                type="button"
                 onClick={() => setLobbyOpen(true)}
-                className="btn-rune px-1.5 py-0.5 text-[0.58rem] min-h-[28px]"
+                className="btn-rune px-1.5 py-0.5 text-[0.56rem] min-h-[28px]"
                 title="Çok Oyunculu / Yapay Zeka Modu"
               >
                 <Users className="h-3 w-3" /> {isMultiplayer ? roomInfo?.code ?? "Oda" : "Lobi"}
@@ -10949,7 +11073,7 @@ export function GameBoard() {
               <button
                 type="button"
                 onClick={() => setLocalOverlay("graveyardView")}
-                className="btn-rune px-1.5 py-0.5 text-[0.58rem] min-h-[28px]"
+                className="btn-rune px-1.5 py-0.5 text-[0.56rem] min-h-[28px]"
                 title="Kurgan Mezarlığı"
               >
                 <Mountain className="h-3 w-3" /> {grave.length}
@@ -10957,7 +11081,7 @@ export function GameBoard() {
               <button
                 type="button"
                 onClick={() => setLocalOverlay("catalog")}
-                className="btn-rune px-1.5 py-0.5 text-[0.58rem] min-h-[28px]"
+                className="btn-rune px-1.5 py-0.5 text-[0.56rem] min-h-[28px]"
                 title="Kart Kataloğu"
               >
                 <BookOpen className="h-3 w-3" />
@@ -10965,13 +11089,21 @@ export function GameBoard() {
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
-                className="btn-rune px-2 py-0.5 text-[0.6rem] min-h-[28px]"
+                className="btn-rune px-2 py-0.5 text-[0.58rem] min-h-[28px]"
                 aria-label="Hanlar ve Vakayiname Menüsünü Aç"
               >
                 <Menu className="h-3.5 w-3.5" /> Hanlar
               </button>
             </div>
           </div>
+          {iosFsHint && (
+            <div className="flex items-center justify-between gap-2 rounded border border-amber-400/50 bg-stone-950/95 px-2.5 py-1 text-[0.6rem] text-amber-100">
+              <span>📱 iPhone/Safari tam ekran için alttan <strong>Paylaş → Ana Ekrana Ekle</strong> yapabilirsin; telefonunu yan çevirerek geniş ekran oynayabilirsin.</span>
+              <button type="button" onClick={() => setIosFsHint(false)} className="shrink-0 text-stone-400 hover:text-white" aria-label="İpucunu Kapat">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           <div className={`grid gap-1 ${players.filter((p) => activeSeats[p.id] !== false).length >= 5 ? "grid-cols-5" : "grid-cols-4"}`}>
             {players.map((p, i) => {
@@ -11031,9 +11163,9 @@ export function GameBoard() {
 
           return (
             <>
-              {/* Mobil Boş Köşe (Sol üst, tahtayı/zarı kapatmaz) */}
+              {/* Mobil Kart Gösterimi (HUD altına temizce oturur, tahtayı veya zarı kapatmaz) */}
               <div
-                className="pointer-events-auto fixed left-1.5 top-[58px] z-40 flex max-w-[205px] flex-col gap-1 lg:hidden"
+                className="mobile-landscape-header pointer-events-auto flex w-full max-w-[600px] items-center justify-center gap-1.5 px-1 lg:hidden"
                 aria-live="polite"
                 aria-label="Son Oynanan Kartlar"
               >
@@ -11044,34 +11176,35 @@ export function GameBoard() {
                   return (
                     <div
                       key={sc.uid}
-                      className={`relative flex items-center gap-1.5 rounded-lg border bg-black/90 pr-6 pl-2 py-1 shadow-lg backdrop-blur-sm transition-opacity ${
-                        sc.role === "reaction" ? "border-rose-400/80" : roleMeta.borderClass
+                      className={`relative flex min-w-0 flex-1 max-w-[290px] items-center gap-1.5 rounded-lg border bg-black/90 pr-6 pl-1.5 py-1 shadow-lg transition-opacity ${
+                        sc.role === "reaction" ? "border-rose-400/85 ring-1 ring-rose-500/40" : roleMeta.borderClass
                       } ${phaseType === "lingering" ? "opacity-85" : "opacity-100"}`}
                     >
                       <button
                         type="button"
                         onClick={() => setPreviewCardId(sc.cardId)}
                         className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                        title="Okumak için tıkla"
+                        title="Kartı açıp okumak için dokun"
                       >
-                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: players[sc.playerId]?.color }} />
+                        <CardThumb card={scCard} size="sm" />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate font-display text-[0.62rem] font-bold text-amber-100">
-                            {scCard.name}
+                          <div className="flex items-center gap-1 truncate font-display text-[0.62rem] font-bold text-amber-100">
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: players[sc.playerId]?.color }} />
+                            <span className="truncate">{scCard.name}</span>
                           </div>
                           <div className="truncate text-[0.52rem] text-stone-300">
                             {players[sc.playerId]?.name.split(" ")[0]} ·{" "}
                             <span className={sc.role === "reaction" ? "text-rose-300 font-semibold" : "text-amber-300"}>
                               {sc.role === "reaction" ? "Savunma/Tepki" : roleMeta.shortLabel}
                             </span>{" "}
-                            · Oku
+                            · Dokun Oku
                           </div>
                         </div>
                       </button>
                       <button
                         type="button"
                         onClick={() => dismissCornerCard(sc.uid)}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-0.5 text-stone-400 hover:bg-stone-800 hover:text-white"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full border border-stone-600/60 bg-stone-900 p-0.5 text-stone-300 hover:text-white"
                         aria-label="Kart bildirimini kapat"
                         title="Kapat"
                       >
@@ -11156,7 +11289,7 @@ export function GameBoard() {
             </>
           );
         })()}
-        <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+        <div className="mobile-landscape-board flex min-h-0 w-full flex-1 items-center justify-center">
           <div className={`board-frame board-responsive ${inWar ? "board-war" : ""} ${clashActive ? "board-clash" : ""}`}>
         <BoardCornerOrnament className="left-1.5 top-1.5" />
         <BoardCornerOrnament className="right-1.5 top-1.5 rotate-90" />
@@ -11471,20 +11604,22 @@ export function GameBoard() {
             else mpModalActsRef.current[key]?.();
           };
           return (
-            <HandDock
-              player={dockPlayer}
-              handPlayable={dockHandPlayable}
-              isReactionWindow={isReactionWindow}
-              isSpectator={isSpectator}
-              isHandHidden={hideDockHand}
-              onLeaveSpectate={handleReturnHome}
-              canPlay={canPlay}
-              canReact={canReactCard}
-              onPlayCard={mpRole === "guest" ? (idx) => sendRemoteAct(`hand:play:${idx}`) : playCard}
-              onReactCard={handleReactCard}
-              onDiscardCard={mpRole === "guest" ? (idx) => sendRemoteAct(`hand:discard:${idx}`) : discardFromHand}
-              onPreviewCard={setPreviewCardId}
-            />
+            <div className="mobile-landscape-dock flex w-full justify-center">
+              <HandDock
+                player={dockPlayer}
+                handPlayable={dockHandPlayable}
+                isReactionWindow={isReactionWindow}
+                isSpectator={isSpectator}
+                isHandHidden={hideDockHand}
+                onLeaveSpectate={handleReturnHome}
+                canPlay={canPlay}
+                canReact={canReactCard}
+                onPlayCard={mpRole === "guest" ? (idx) => sendRemoteAct(`hand:play:${idx}`) : playCard}
+                onReactCard={handleReactCard}
+                onDiscardCard={mpRole === "guest" ? (idx) => sendRemoteAct(`hand:discard:${idx}`) : discardFromHand}
+                onPreviewCard={setPreviewCardId}
+              />
+            </div>
           );
         })()}
       </div>

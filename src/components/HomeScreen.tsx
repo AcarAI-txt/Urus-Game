@@ -917,7 +917,7 @@ export function HomeScreen({
                                     </div>
                                     <p className="mt-0.5 text-xs text-stone-400">
                                       Kağan: <span className="font-semibold text-stone-300">{item.hostName}</span> • Kural:{" "}
-                                      <span className="text-stone-300">4 Kutsal Şehir Zaferi · Hızlı Tur (45 sn)</span>
+                                      <span className="text-stone-300">4 Kutsal Şehir Zaferi · Hızlı Tur (25 sn)</span>
                                     </p>
                                   </div>
                                 </div>
