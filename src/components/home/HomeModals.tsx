@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { Dices, Globe, RefreshCw, ShieldAlert, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Award, Dices, Flame, Globe, RefreshCw, ShieldAlert, Sparkles, Star, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { getAvatarById } from "../../avatarsData";
+import { cardById } from "../../cardsData";
 import { pickRandomKhanName, validatePlayerName } from "../../nameFilter";
+import { getTopCardStyle, getTopFavoriteCard, type LocalPlayerStats } from "../../playerStats";
 import { setAudioMuted, setMusicVolume, setSfxVolume, type AudioPrefs } from "../../sound";
 
 /** Mobilde alttan açılan (bottom sheet), geniş ekranda ortalanan, sticky kapatma butonlu ortak modal iskeleti. */
@@ -63,14 +65,17 @@ export function ProfileModal({
   onNameChange: (v: string) => void;
   avatarId: string;
   onPickAvatar: () => void;
-  stats: { games: number; wins: number; holyCaptures: number };
+  stats: LocalPlayerStats;
   onClose: () => void;
 }) {
   const nameCheck = validatePlayerName(name);
   const avatar = getAvatarById(avatarId);
   const winRate = stats.games > 0 ? Math.round((stats.wins / stats.games) * 100) : 0;
+  const favEntry = getTopFavoriteCard(stats);
+  const favCard = favEntry ? cardById(favEntry.cardId) : undefined;
+  const topStyle = getTopCardStyle(stats);
   return (
-    <ModalShell title="Kağan Profili" onClose={onClose}>
+    <ModalShell title="Kağan Profili & İstatistikler" onClose={onClose}>
       <div className="flex flex-col gap-4">
         <button
           type="button"
@@ -91,7 +96,7 @@ export function ProfileModal({
 
         <div>
           <label htmlFor="profile-name-input" className="mb-1.5 block font-cinzel text-[11px] font-bold tracking-wider text-amber-300 uppercase">
-            Takma Adın
+            Takma Adını Ayarla / Değiştir
           </label>
           <div className="flex gap-2">
             <input
@@ -127,15 +132,42 @@ export function ProfileModal({
 
         <div className="grid grid-cols-3 gap-2 text-center">
           {[
-            { label: "Zafer Oranı", value: `%${winRate}` },
-            { label: "Kutsal Fetih", value: String(stats.holyCaptures) },
-            { label: "Oynanan", value: String(stats.games) },
+            { label: "Galibiyet Oranı", value: `%${winRate}`, Icon: Trophy },
+            { label: "Kutsal Fetih", value: String(stats.holyCaptures), Icon: Star },
+            { label: "Oynanan Maç", value: String(stats.games), Icon: Award },
           ].map((s) => (
-            <div key={s.label} className="rounded-lg border border-amber-900/40 bg-stone-900/60 px-2 py-2">
+            <div key={s.label} className="rounded-xl border border-amber-900/45 bg-stone-900/65 px-2 py-2.5">
+              <s.Icon className="mx-auto mb-1 h-3.5 w-3.5 text-amber-400" />
               <div className="font-cinzel text-lg font-bold text-amber-200">{s.value}</div>
               <div className="text-[10px] tracking-wider text-stone-400 uppercase">{s.label}</div>
             </div>
           ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-amber-500/30 bg-stone-900/65 p-3">
+            <div className="flex items-center gap-1.5 font-cinzel text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+              <Sparkles className="h-3.5 w-3.5" /> Favori Kartın
+            </div>
+            <div className="mt-1 truncate font-cinzel text-xs font-bold text-amber-100">
+              {favCard ? favCard.name : "Henüz Veri Yok"}
+            </div>
+            <div className="text-[11px] text-stone-400">
+              {favCard && favEntry ? `${favEntry.count} kez oynandı` : "Maçlarda kart oynadıkça dolar"}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-amber-500/30 bg-stone-900/65 p-3">
+            <div className="flex items-center gap-1.5 font-cinzel text-[10px] font-bold tracking-wider text-amber-300 uppercase">
+              <Flame className="h-3.5 w-3.5" /> En Çok Oynadığın Tarz
+            </div>
+            <div className="mt-1 truncate font-cinzel text-xs font-bold text-amber-100">
+              {topStyle ? topStyle.set : "Henüz Veri Yok"}
+            </div>
+            <div className="text-[11px] text-stone-400">
+              {topStyle ? `${topStyle.count} hamlede tercih edildi` : "Oyun tarzın burada oluşur"}
+            </div>
+          </div>
         </div>
 
         <button
@@ -144,7 +176,7 @@ export function ProfileModal({
           disabled={!nameCheck.ok}
           className="amber-gradient-btn press-feedback rounded-lg py-2.5 font-cinzel text-sm font-bold tracking-wider text-black shadow-lg disabled:cursor-not-allowed disabled:opacity-45"
         >
-          TAMAM
+          KAYDET &amp; KAPAT
         </button>
       </div>
     </ModalShell>

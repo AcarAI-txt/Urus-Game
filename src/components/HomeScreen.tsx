@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Layers, LogOut, Settings, ShieldAlert, Trophy, Users, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, Bot, Layers, Lock, LogOut, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
 import { AI_ROSTER } from "../aiEngine";
 import { getAvatarById } from "../avatarsData";
 import { validatePlayerName } from "../nameFilter";
+import { readLocalStats } from "../playerStats";
 import { getAudioPrefs, type AudioPrefs } from "../sound";
 import type { GameMode, PublicLobbySummary, RoomInfo } from "../multiplayer";
 import { AvatarPickerModal } from "./AvatarPickerModal";
@@ -51,21 +52,6 @@ interface HomeScreenProps {
 
 type HomeView = "hub" | "lobbies" | "ranked" | "ai" | "quick";
 type InfoModalKind = "leaderboard" | "howto" | "rules" | "shop" | null;
-
-function readLocalStats(): { games: number; wins: number; holyCaptures: number } {
-  try {
-    const raw = localStorage.getItem("urus_stats_v1");
-    if (!raw) return { games: 0, wins: 0, holyCaptures: 0 };
-    const parsed = JSON.parse(raw) as Partial<{ games: number; wins: number; holyCaptures: number }>;
-    return {
-      games: Number(parsed.games || 0),
-      wins: Number(parsed.wins || 0),
-      holyCaptures: Number(parsed.holyCaptures || 0),
-    };
-  } catch {
-    return { games: 0, wins: 0, holyCaptures: 0 };
-  }
-}
 
 const VIEW_LABELS: Record<Exclude<HomeView, "hub">, string> = {
   lobbies: "Lobiler",
@@ -196,30 +182,44 @@ export function HomeScreen({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Kompakt Profil Özeti */}
+            {/* Kompakt Profil & Nick Özeti */}
             <button
               type="button"
               onClick={() => setShowProfileModal(true)}
-              className={`press-feedback flex max-w-[190px] items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition sm:max-w-[230px] ${
+              className={`press-feedback group flex max-w-[205px] items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition sm:max-w-[250px] ${
                 nameCheck.ok
-                  ? "border-amber-500/40 bg-stone-900/90 hover:border-amber-300"
+                  ? "border-amber-500/45 bg-stone-900/90 hover:border-amber-300"
                   : "border-rose-500/70 bg-rose-950/60"
               }`}
-              title="Kağan profilini düzenle"
+              title="Profili aç, istatistikleri gör ve takma adını düzenle"
             >
               <img
                 src={myAvatar.img}
                 alt={myAvatar.name}
                 className="h-8 w-8 shrink-0 rounded-lg border border-amber-400/60 object-cover object-top"
               />
-              <div className="min-w-0 flex-1 pr-1">
-                <div className="truncate font-cinzel text-xs font-bold text-amber-100">
-                  {name.trim() || "İsimsiz Kağan"}
+              <div className="min-w-0 flex-1 pr-0.5">
+                <div className="flex items-center gap-1 font-cinzel text-xs font-bold text-amber-100">
+                  <span className="truncate">{name.trim() || "İsimsiz Kağan"}</span>
+                  <Pencil className="h-3 w-3 shrink-0 text-amber-400/80 group-hover:text-amber-200" />
                 </div>
-                <div className="truncate text-[10px] text-amber-300/75">
-                  {nameCheck.ok ? myAvatar.name : "Geçersiz Ad!"}
+                <div className="truncate text-[10px] text-amber-300/80">
+                  {nameCheck.ok ? "Profil · Nick & İstatistik" : "Geçersiz Ad!"}
                 </div>
               </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setInfoPopup("shop")}
+              className="press-feedback flex h-10 items-center gap-1.5 rounded-xl border border-amber-500/35 bg-stone-900/90 px-2.5 font-cinzel text-xs font-semibold text-amber-200/90 hover:border-amber-400"
+              title="Bozkır Pazarı (Yakında)"
+            >
+              <ShoppingBag className="h-4 w-4 text-amber-300" />
+              <span className="hidden md:inline">Bozkır Pazarı</span>
+              <span className="inline-flex items-center gap-0.5 rounded bg-amber-950/80 px-1.5 py-0.5 text-[9px] font-bold text-amber-300 border border-amber-500/35">
+                <Lock className="h-2.5 w-2.5" /> Yakında
+              </span>
             </button>
 
             {onOpenCatalog && (

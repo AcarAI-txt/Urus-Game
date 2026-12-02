@@ -178,13 +178,13 @@ export function PlayerSidebar({
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       {/* Sticky Üst Başlık — Yatay Taşma Yok */}
       <div className="sticky top-0 z-10 flex shrink-0 flex-col gap-2 border-b border-amber-500/25 pb-2">
-        <div className="flex min-w-0 items-center justify-between gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h2 className="flex shrink-0 items-center gap-1.5 font-display text-xs tracking-[0.2em] text-gold uppercase sm:text-sm">
-              <Skull className="h-4 w-4 shrink-0" /> Hanlar
+            <h2 className="flex shrink-0 items-center gap-1 font-display text-xs font-bold tracking-[0.12em] text-gold uppercase">
+              <Skull className="h-3.5 w-3.5 shrink-0" /> Hanlar
             </h2>
             <span
-              className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-black/60 px-1.5 py-0.5 text-[0.65rem] text-gold"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-500/40 bg-black/60 px-1.5 py-0.5 text-[0.62rem] text-gold"
               title="Banka Hazinesi (Böl ve Yönet ve ödemeler için)"
             >
               <Coins className="h-3 w-3" /> {bankPool}
@@ -194,21 +194,19 @@ export function PlayerSidebar({
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              className="btn-rune press-feedback px-2 py-1.5 text-[0.62rem]"
+              className="btn-rune press-feedback px-1.5 py-1 text-[0.58rem]"
               onClick={() => {
                 onCloseMobile?.();
                 onOpenLobby();
               }}
-              title="Çok Oyunculu Oda / Yapay Zeka Modu"
+              title={roomCode ? `Oda Kodu: ${roomCode}` : "Çok Oyunculu Oda / Yapay Zeka Modu"}
             >
               <Users className="h-3 w-3" />
-              <span className="truncate max-w-[68px]">
-                {isMultiplayer ? `Oda${roomCode ? `·${roomCode}` : ""}` : isAiMode ? "Çoklu" : "Lobi"}
-              </span>
+              <span>{isMultiplayer ? "Oda" : isAiMode ? "Çoklu" : "Lobi"}</span>
             </button>
             <button
               type="button"
-              className="btn-rune press-feedback px-2 py-1.5 text-[0.62rem]"
+              className="btn-rune press-feedback px-1.5 py-1 text-[0.58rem]"
               onClick={() => {
                 onCloseMobile?.();
                 onOpenCatalog();
@@ -221,7 +219,7 @@ export function PlayerSidebar({
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="press-feedback flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-rose-500/70 bg-rose-950/85 text-rose-100 hover:bg-rose-900 lg:hidden"
+                className="press-feedback flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-rose-500/70 bg-rose-950/85 text-rose-100 hover:bg-rose-900 lg:hidden"
                 aria-label="Paneli Kapat"
                 title="Kapat"
               >
@@ -236,7 +234,7 @@ export function PlayerSidebar({
           {[
             { id: "hanlar" as const, label: `Hanlar (${activePlayerList.length})`, icon: Users },
             { id: "vakayiname" as const, label: `Kayıt (${log.length})`, icon: Scroll },
-            { id: "kutsal" as const, label: `Kutsal (${myHolyCount}/${HOLY_WIN_GOAL})`, icon: Star },
+            { id: "kutsal" as const, label: `Kutsal ${myHolyCount}/${HOLY_WIN_GOAL}`, icon: Star },
           ].map((tabItem) => {
             const active = activeTab === tabItem.id;
             const IconComp = tabItem.icon;
@@ -247,7 +245,7 @@ export function PlayerSidebar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tabItem.id)}
-                className={`press-feedback flex min-w-0 items-center justify-center gap-1 rounded-md border px-1.5 py-1.5 font-display text-[0.62rem] font-bold tracking-wide transition ${
+                className={`press-feedback flex min-w-0 items-center justify-center gap-1 rounded-md border px-1 py-1.5 font-display text-[0.58rem] font-bold tracking-normal transition ${
                   active
                     ? "border-amber-400/80 bg-amber-950/75 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.2)]"
                     : "border-stone-800 bg-stone-900/70 text-stone-400 hover:border-amber-500/40 hover:text-stone-200"
@@ -372,10 +370,15 @@ export function PlayerSidebar({
                         <Castle className="h-3 w-3 text-gold" />
                         {cityCount} Şehir
                       </span>
-                      <span className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("kutsal")}
+                        className="flex items-center justify-end gap-1 rounded px-1 -mr-1 text-right hover:bg-amber-950/60 hover:text-amber-200 transition"
+                        title="Kutsal Şehir dağılımını aç"
+                      >
                         <Star className="h-3 w-3 text-gold" />
                         {holyCount}/{HOLY_WIN_GOAL} Kutsal
-                      </span>
+                      </button>
                     </div>
                   </div>
                 </div>

@@ -68,6 +68,7 @@ import { HomeScreen, type CapacityOption, type CreateRoomOptions } from "./compo
 import { LobbyModal } from "./components/LobbyModal";
 import { PlayerAvatar, PlayerSidebar } from "./components/PlayerSidebar";
 import { WarriorPawn } from "./components/WarriorPawn";
+import { recordLocalCardPlay } from "./playerStats";
 import { Die, faceRotation } from "./Dice";
 import {
   getDefaultWsUrl,
@@ -11541,81 +11542,6 @@ export function GameBoard() {
           </span>
         </button>
 
-        {/* Kutsal Şehirler Hızlı Özet Popover (Mobil + Masaüstü) */}
-        {holyHudOpen && (
-          <>
-            <div className="fixed inset-0 z-[53] bg-black/35" onClick={() => setHolyHudOpen(false)} />
-            <div
-              className="modal-slide fixed inset-x-3 top-14 z-[54] mx-auto max-w-sm rounded-xl border border-amber-400/70 bg-stone-950/95 p-3 shadow-[0_14px_40px_rgba(0,0,0,0.95)] backdrop-blur-md lg:inset-x-auto lg:right-3 lg:top-12 lg:w-80"
-              role="dialog"
-              aria-label="Kutsal Şehirler Özeti"
-            >
-              <div className="mb-2 flex items-center justify-between border-b border-amber-500/30 pb-1.5">
-                <div className="flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-amber-200 uppercase">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-300" />
-                  Kutsal Şehirler ({HOLY_WIN_GOAL} Zafer)
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setHolyHudOpen(false)}
-                  className="press-feedback flex h-7 w-7 items-center justify-center rounded-md border border-stone-700 bg-stone-900 text-stone-300 hover:text-white"
-                  aria-label="Kutsal Şehir Özetini Kapat"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div className="mb-2 flex flex-wrap gap-1.5">
-                {players
-                  .filter((p) => activeSeats[p.id] !== false)
-                  .map((p) => {
-                    const cnt = holy.filter((id) => owners[id]?.owner === p.id).length;
-                    return (
-                      <span
-                        key={p.id}
-                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[0.65rem] ${
-                          p.id === mySeat
-                            ? "border-amber-400/65 bg-amber-950/60 text-amber-100"
-                            : "border-stone-800 bg-stone-900/80 text-stone-300"
-                        }`}
-                      >
-                        <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
-                        <span className="font-semibold">{p.name.split(" ")[0]}:</span>
-                        <span className="font-bold text-amber-300">{cnt}/{HOLY_WIN_GOAL}</span>
-                      </span>
-                    );
-                  })}
-              </div>
-              <div className="grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto pr-0.5">
-                {holy.map((id) => {
-                  const cs = owners[id];
-                  const ownerIdx = cs?.owner ?? null;
-                  const ownerPl = ownerIdx !== null ? players[ownerIdx] : null;
-                  return (
-                    <div
-                      key={id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/75 px-2.5 py-1.5 text-xs"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/60"
-                          style={{ background: ownerPl ? ownerPl.color : "rgba(120,113,108,0.4)" }}
-                        />
-                        <span className="truncate font-display font-bold text-amber-100">{boardData[id].name}</span>
-                      </div>
-                      <span
-                        className="shrink-0 text-[0.65rem] font-semibold"
-                        style={ownerPl ? { color: ownerPl.color } : undefined}
-                      >
-                        {ownerPl ? ownerPl.name.split(" ")[0] : "Sahipsiz"}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </>
-        )}
-
         {/* Mobil Kompakt Üst Çubuk & 4 Han Özeti (< 1024px) */}
         <header className="mobile-landscape-header flex w-full max-w-[600px] shrink-0 flex-col gap-1 lg:hidden">
           <div className="flex flex-wrap items-center justify-between gap-1 rounded-md border border-amber-500/30 bg-black/75 px-2 py-1 shadow">
@@ -12199,110 +12125,111 @@ export function GameBoard() {
               </div>
             )}
 
-            {battleBanner && battleBanner.id !== dismissedBannerId && winner === null && (
-              <div
-                className="battle-banner-in pointer-events-none absolute left-1/2 top-1/2 z-[38] w-[92%] max-w-md"
-                role="status"
-                aria-live="polite"
-              >
-                <div className="battle-banner-card pointer-events-auto relative flex flex-col items-center gap-2 rounded-xl px-3 py-3 sm:px-5 sm:py-4 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setDismissedBannerId(battleBanner.id)}
-                    className="absolute right-2 top-2 rounded-full border border-amber-500/40 bg-black/70 p-1 text-stone-300 hover:border-gold hover:text-white"
-                    aria-label="Savaş sonucunu kapat"
-                    title="Kapat"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 font-display text-[0.6rem] sm:text-[0.68rem] font-bold tracking-widest uppercase ${
-                      battleBanner.blockerCardId === "bana-mi-aldin"
-                        ? "border-purple-400/80 bg-purple-950/85 text-purple-200"
-                        : battleBanner.won
-                          ? "border-emerald-400/80 bg-emerald-950/85 text-emerald-200"
-                          : "border-rose-400/85 bg-rose-950/85 text-rose-200"
-                    }`}
-                  >
-                    {battleBanner.blockerCardId === "bana-mi-aldin"
-                      ? "🎭 TAHT GASPI"
-                      : battleBanner.won
-                        ? "✓ AKIN BAŞARILI"
-                        : "✕ AKIN BAŞARISIZ"}
-                  </span>
-                  <div className="flex w-full items-center justify-center gap-3 sm:gap-5">
-                    <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 transition-opacity ${battleBanner.won ? "opacity-100" : "opacity-65"}`}>
-                      <div className="relative">
-                        <PlayerAvatar player={{ id: battleBanner.atkId, name: battleBanner.atkName, color: battleBanner.atkColor, avatarId: battleBanner.atkAvatarId }} size="lg" />
-                        {battleBanner.won && !battleBanner.blockerCardId && (
-                          <Crown className="absolute -right-1.5 -top-1.5 h-4 w-4 fill-gold text-gold drop-shadow" />
-                        )}
-                      </div>
-                      <span className="rounded bg-rose-700/85 px-1.5 py-0.5 text-[0.52rem] font-bold tracking-wider text-rose-100 uppercase">
-                        Saldıran
-                      </span>
-                      <span className="truncate max-w-full font-display text-[0.68rem] sm:text-xs font-bold text-parchment">
-                        {battleBanner.atkName}
-                      </span>
-                    </div>
-
-                    <div className="flex shrink-0 flex-col items-center gap-1">
-                      <Swords className="h-5 w-5 sm:h-6 sm:w-6 text-gold animate-pulse" />
-                      <span className="rounded border border-amber-500/50 bg-black/80 px-2 py-0.5 font-display text-xs sm:text-sm font-bold text-gold">
-                        {battleBanner.scoreText}
-                      </span>
-                    </div>
-
-                    <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 transition-opacity ${!battleBanner.won ? "opacity-100" : "opacity-65"}`}>
-                      <div className="relative">
-                        <PlayerAvatar player={{ id: battleBanner.defId, name: battleBanner.defName, color: battleBanner.defColor, avatarId: battleBanner.defAvatarId }} size="lg" />
-                        {!battleBanner.won && (
-                          <Shield className="absolute -right-1.5 -top-1.5 h-4 w-4 fill-sky-400 text-sky-100 drop-shadow" />
-                        )}
-                      </div>
-                      <span className="rounded bg-sky-700/85 px-1.5 py-0.5 text-[0.52rem] font-bold tracking-wider text-sky-100 uppercase">
-                        Savunan
-                      </span>
-                      <span className="truncate max-w-full font-display text-[0.68rem] sm:text-xs font-bold text-parchment">
-                        {battleBanner.defName}
-                      </span>
-                    </div>
-                  </div>
-                  {battleBanner.blockerCardId && cardById(battleBanner.blockerCardId) && (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewCardId(battleBanner.blockerCardId!)}
-                      className="flex w-full items-center gap-2 rounded-lg border border-rose-400/55 bg-black/75 px-2.5 py-1.5 text-left transition hover:border-amber-400"
-                      title="Kartı büyütmek için dokun"
-                    >
-                      <CardThumb card={cardById(battleBanner.blockerCardId)!} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[0.6rem] font-bold tracking-wider text-rose-300 uppercase">
-                          {battleBanner.blockerName} bu kartı oynadı
-                        </div>
-                        <div className="truncate font-display text-xs font-bold text-amber-100">
-                          {battleBanner.blockerCardName}
-                        </div>
-                      </div>
-                    </button>
-                  )}
-                  <div className="border-t border-amber-500/25 pt-1.5 w-full">
-                    <div className="font-display text-sm sm:text-base font-bold tracking-wider text-gold drop-shadow">
-                      {battleBanner.headline}
-                    </div>
-                    {battleBanner.subline && (
-                      <div className="text-[0.65rem] sm:text-xs text-parchment/85">{battleBanner.subline}</div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div ref={modalDomRef} onClickCapture={handleModalClickCapture} className="contents">
               {renderModal()}
             </div>
           </div>
         </div>
+        {battleBanner && battleBanner.id !== dismissedBannerId && winner === null && (
+          <div
+            className="pointer-events-none absolute inset-0 z-[48] flex items-center justify-center p-2 sm:p-4"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="battle-banner-in w-full max-w-[min(92%,26rem)]">
+              <div className="battle-banner-card pointer-events-auto relative flex flex-col items-center gap-2 rounded-xl px-3 py-3 sm:px-5 sm:py-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => setDismissedBannerId(battleBanner.id)}
+                  className="absolute right-2 top-2 rounded-full border border-amber-500/40 bg-black/70 p-1 text-stone-300 hover:border-gold hover:text-white"
+                  aria-label="Savaş sonucunu kapat"
+                  title="Kapat"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 font-display text-[0.6rem] sm:text-[0.68rem] font-bold tracking-widest uppercase ${
+                    battleBanner.blockerCardId === "bana-mi-aldin"
+                      ? "border-purple-400/80 bg-purple-950/85 text-purple-200"
+                      : battleBanner.won
+                        ? "border-emerald-400/80 bg-emerald-950/85 text-emerald-200"
+                        : "border-rose-400/85 bg-rose-950/85 text-rose-200"
+                  }`}
+                >
+                  {battleBanner.blockerCardId === "bana-mi-aldin"
+                    ? "🎭 TAHT GASPI"
+                    : battleBanner.won
+                      ? "✓ AKIN BAŞARILI"
+                      : "✕ AKIN BAŞARISIZ"}
+                </span>
+                <div className="flex w-full items-center justify-center gap-3 sm:gap-5">
+                  <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 transition-opacity ${battleBanner.won ? "opacity-100" : "opacity-65"}`}>
+                    <div className="relative">
+                      <PlayerAvatar player={{ id: battleBanner.atkId, name: battleBanner.atkName, color: battleBanner.atkColor, avatarId: battleBanner.atkAvatarId }} size="lg" />
+                      {battleBanner.won && !battleBanner.blockerCardId && (
+                        <Crown className="absolute -right-1.5 -top-1.5 h-4 w-4 fill-gold text-gold drop-shadow" />
+                      )}
+                    </div>
+                    <span className="rounded bg-rose-700/85 px-1.5 py-0.5 text-[0.52rem] font-bold tracking-wider text-rose-100 uppercase">
+                      Saldıran
+                    </span>
+                    <span className="truncate max-w-full font-display text-[0.68rem] sm:text-xs font-bold text-parchment">
+                      {battleBanner.atkName}
+                    </span>
+                  </div>
+
+                  <div className="flex shrink-0 flex-col items-center gap-1">
+                    <Swords className="h-5 w-5 sm:h-6 sm:w-6 text-gold animate-pulse" />
+                    <span className="rounded border border-amber-500/50 bg-black/80 px-2 py-0.5 font-display text-xs sm:text-sm font-bold text-gold">
+                      {battleBanner.scoreText}
+                    </span>
+                  </div>
+
+                  <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 transition-opacity ${!battleBanner.won ? "opacity-100" : "opacity-65"}`}>
+                    <div className="relative">
+                      <PlayerAvatar player={{ id: battleBanner.defId, name: battleBanner.defName, color: battleBanner.defColor, avatarId: battleBanner.defAvatarId }} size="lg" />
+                      {!battleBanner.won && (
+                        <Shield className="absolute -right-1.5 -top-1.5 h-4 w-4 fill-sky-400 text-sky-100 drop-shadow" />
+                      )}
+                    </div>
+                    <span className="rounded bg-sky-700/85 px-1.5 py-0.5 text-[0.52rem] font-bold tracking-wider text-sky-100 uppercase">
+                      Savunan
+                    </span>
+                    <span className="truncate max-w-full font-display text-[0.68rem] sm:text-xs font-bold text-parchment">
+                      {battleBanner.defName}
+                    </span>
+                  </div>
+                </div>
+                {battleBanner.blockerCardId && cardById(battleBanner.blockerCardId) && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewCardId(battleBanner.blockerCardId!)}
+                    className="flex w-full items-center gap-2 rounded-lg border border-rose-400/55 bg-black/75 px-2.5 py-1.5 text-left transition hover:border-amber-400"
+                    title="Kartı büyütmek için dokun"
+                  >
+                    <CardThumb card={cardById(battleBanner.blockerCardId)!} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[0.6rem] font-bold tracking-wider text-rose-300 uppercase">
+                        {battleBanner.blockerName} bu kartı oynadı
+                      </div>
+                      <div className="truncate font-display text-xs font-bold text-amber-100">
+                        {battleBanner.blockerCardName}
+                      </div>
+                    </div>
+                  </button>
+                )}
+                <div className="border-t border-amber-500/25 pt-1.5 w-full">
+                  <div className="font-display text-sm sm:text-base font-bold tracking-wider text-gold drop-shadow">
+                    {battleBanner.headline}
+                  </div>
+                  {battleBanner.subline && (
+                    <div className="text-[0.65rem] sm:text-xs text-parchment/85">{battleBanner.subline}</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
       </div>
 
@@ -12422,8 +12349,16 @@ export function GameBoard() {
                 onLeaveSpectate={handleReturnHome}
                 canPlay={canPlay}
                 canReact={canReactCard}
-                onPlayCard={mpRole === "guest" ? (idx) => sendRemoteAct(`hand:play:${idx}`) : playCard}
-                onReactCard={handleReactCard}
+                onPlayCard={(idx) => {
+                  const cid = dockPlayer.hand[idx];
+                  if (cid) recordLocalCardPlay(cid);
+                  if (mpRole === "guest") sendRemoteAct(`hand:play:${idx}`);
+                  else playCard(idx);
+                }}
+                onReactCard={(cid) => {
+                  recordLocalCardPlay(cid);
+                  handleReactCard(cid);
+                }}
                 onDiscardCard={mpRole === "guest" ? (idx) => sendRemoteAct(`hand:discard:${idx}`) : discardFromHand}
                 onPreviewCard={setPreviewCardId}
               />
@@ -12457,6 +12392,80 @@ export function GameBoard() {
         mobileOpen={mobileDrawerOpen}
         onCloseMobile={() => setMobileDrawerOpen(false)}
       />
+
+      {holyHudOpen && (
+        <>
+          <div className="fixed inset-0 z-[80] bg-black/40" onClick={() => setHolyHudOpen(false)} />
+          <div
+            className="modal-slide fixed inset-x-3 top-14 z-[85] mx-auto max-w-sm rounded-xl border border-amber-400/75 bg-stone-950/95 p-3 shadow-[0_14px_44px_rgba(0,0,0,0.96)] backdrop-blur-md lg:inset-x-auto lg:right-[21.25rem] lg:top-12 lg:w-80"
+            role="dialog"
+            aria-label="Kutsal Şehirler Özeti"
+          >
+            <div className="mb-2 flex items-center justify-between border-b border-amber-500/30 pb-1.5">
+              <div className="flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-amber-200 uppercase">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-300" />
+                Kutsal Şehirler ({HOLY_WIN_GOAL} Zafer)
+              </div>
+              <button
+                type="button"
+                onClick={() => setHolyHudOpen(false)}
+                className="press-feedback flex h-7 w-7 items-center justify-center rounded-md border border-stone-700 bg-stone-900 text-stone-300 hover:text-white"
+                aria-label="Kutsal Şehir Özetini Kapat"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {players
+                .filter((p) => activeSeats[p.id] !== false)
+                .map((p) => {
+                  const cnt = holy.filter((id) => owners[id]?.owner === p.id).length;
+                  return (
+                    <span
+                      key={p.id}
+                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[0.65rem] ${
+                        p.id === mySeat
+                          ? "border-amber-400/65 bg-amber-950/60 text-amber-100"
+                          : "border-stone-800 bg-stone-900/80 text-stone-300"
+                      }`}
+                    >
+                      <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+                      <span className="font-semibold">{p.name.split(" ")[0]}:</span>
+                      <span className="font-bold text-amber-300">{cnt}/{HOLY_WIN_GOAL}</span>
+                    </span>
+                  );
+                })}
+            </div>
+            <div className="grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto pr-0.5">
+              {holy.map((id) => {
+                const cs = owners[id];
+                const ownerIdx = cs?.owner ?? null;
+                const ownerPl = ownerIdx !== null ? players[ownerIdx] : null;
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/75 px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/60"
+                        style={{ background: ownerPl ? ownerPl.color : "rgba(120,113,108,0.4)" }}
+                      />
+                      <span className="truncate font-display font-bold text-amber-100">{boardData[id].name}</span>
+                    </div>
+                    <span
+                      className="shrink-0 text-[0.65rem] font-semibold"
+                      style={ownerPl ? { color: ownerPl.color } : undefined}
+                    >
+                      {ownerPl ? ownerPl.name.split(" ")[0] : "Sahipsiz"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
 
       {localOverlay === "catalog" && (
         <CatalogModal onClose={() => setLocalOverlay(null)} />

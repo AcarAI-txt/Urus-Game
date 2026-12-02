@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Eye, LogOut, Maximize2, Play, Trash2, X } from "lucide-react";
 import { cardById } from "../cardsData";
 import type { Player } from "../boardData";
@@ -19,6 +20,11 @@ interface HandDockProps {
   onPreviewCard: (cardId: string) => void;
 }
 
+interface PopoverCoords {
+  centerX: number;
+  bottomFromViewport: number;
+}
+
 export function HandDock({
   player,
   handPlayable,
@@ -35,9 +41,25 @@ export function HandDock({
 }: HandDockProps) {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [anchorCoords, setAnchorCoords] = useState<PopoverCoords | null>(null);
 
   const focusedIdx = selectedIdx ?? hoveredIdx;
-  const canHoverPointer = typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
+  const canHoverPointer =
+    typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
+
+  // Eğer eldeki kart sayısı küçüldüyse geçersiz odak indeksini temizle
+  useEffect(() => {
+    if (selectedIdx !== null && selectedIdx >= player.hand.length) setSelectedIdx(null);
+    if (hoveredIdx !== null && hoveredIdx >= player.hand.length) setHoveredIdx(null);
+  }, [player.hand.length, selectedIdx, hoveredIdx]);
+
+  const updateAnchorFromEl = (el: HTMLElement | null) => {
+    if (!el || typeof window === "undefined") return;
+    const r = el.getBoundingClientRect();
+    const clampedX = Math.min(Math.max(r.left + r.width / 2, 130), window.innerWidth - 130);
+    const bottomFromViewport = Math.min(Math.max(window.innerHeight - r.top + 10, 84), window.innerHeight - 280);
+    setAnchorCoords({ centerX: clampedX, bottomFromViewport });
+  };
 
   if (isSpectator || isHandHidden || player.hand.some((cid) => cid === "__hidden__")) {
     return (
@@ -61,22 +83,117 @@ export function HandDock({
     );
   }
 
+  const focusedCardId = focusedIdx !== null ? player.hand[focusedIdx] : null;
+  const focusedCard = focusedCardId ? cardById(focusedCardId) : undefined;
+  const isDesktopLayout = typeof window !== "undefined" && window.innerWidth >= 1024;
+
+  const renderFocusedPopover = () => {
+    if (focusedIdx === null || !focusedCard || typeof document === "undefined") return null;
+
+    const locked = player.lockedCards.includes(focusedCard.id);
+    const isReactionCard = focusedCard.trigger === "rakip_hamlesi" || focusedCard.trigger === "akin_icinde";
+    const playableNow = handPlayable && !locked && canPlay(focusedCard.id);
+    const reactableNow = isReactionWindow && !locked && Boolean(canReact?.(focusedCard.id));
+    const reactionLit = reactableNow || (isReactionWindow && !locked && isReactionCard);
+    const actionEnabled = playableNow || reactableNow;
+    const glow = reactionLit ? "crimson" : playableNow ? "gold" : "none";
+
+    const closeFocused = () => {
+      setSelectedIdx(null);
+      setHoveredIdx(null);
+    };
+
+    return createPortal(
+      <>
+        {selectedIdx !== null && (
+          <div
+            className="fixed inset-0 z-[80] bg-black/35"
+            onClick={closeFocused}
+            aria-hidden="true"
+          />
+        )}
+        <div
+          className={`fixed z-[85] flex max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] flex-col items-center overflow-y-auto rounded-xl border border-amber-400/80 bg-[#0d0906] p-2.5 shadow-[0_18px_50px_rgba(0,0,0,0.98)] ${
+            isDesktopLayout && anchorCoords
+              ? "-translate-x-1/2"
+              : "bottom-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.25rem))] left-1/2 -translate-x-1/2"
+          }`}
+          style={
+            isDesktopLayout && anchorCoords
+              ? {
+                  left: `${anchorCoords.centerX}px`,
+                  bottom: `${anchorCoords.bottomFromViewport}px`,
+                }
+              : undefined
+          }
+          onMouseEnter={() => {
+            if (canHoverPointer && hoveredIdx !== null) setHoveredIdx(hoveredIdx);
+          }}
+          onMouseLeave={() => {
+            if (canHoverPointer && selectedIdx === null) setHoveredIdx(null);
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={closeFocused}
+            className="mb-1 flex items-center gap-1 self-end rounded border border-amber-500/40 bg-black/80 px-2 py-0.5 text-[0.65rem] text-parchment lg:hidden"
+            aria-label="Kapat"
+          >
+            <X className="h-3 w-3" /> Kapat
+          </button>
+          <FaceUpCard card={focusedCard} variant="popover" glow={glow} locked={locked} />
+          <div className="mt-2 flex w-full items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!actionEnabled}
+              onClick={() => {
+                const idxToUse = focusedIdx;
+                const cidToUse = focusedCard.id;
+                closeFocused();
+                if (reactableNow && onReactCard) onReactCard(cidToUse);
+                else onPlayCard(idxToUse);
+              }}
+              className="btn-rune press-feedback flex flex-1 items-center justify-center gap-1 py-1.5 text-[0.75rem] disabled:opacity-45"
+            >
+              <Play className="h-3.5 w-3.5" /> {reactableNow ? "TEPKİ VER" : "OYNA"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const cidToPreview = focusedCard.id;
+                closeFocused();
+                onPreviewCard(cidToPreview);
+              }}
+              title="Tam Boyut İncele"
+              className="btn-rune press-feedback px-2.5 py-1.5 text-[0.75rem]"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const idxToDiscard = focusedIdx;
+                closeFocused();
+                onDiscardCard(idxToDiscard);
+              }}
+              title="Kurgan Mezarlığına At"
+              className="btn-rune btn-blood press-feedback px-2.5 py-1.5 text-[0.75rem]"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </>,
+      document.body,
+    );
+  };
+
   return (
     <section
-      className="hand-dock relative z-20 flex w-full max-w-[920px] shrink-0 flex-col items-center px-1 sm:px-2 pt-0.5 sm:pt-1.5"
+      className={`hand-dock relative ${focusedIdx !== null || isReactionWindow ? "z-[55]" : "z-20"} flex w-full max-w-[920px] shrink-0 flex-col items-center px-1 sm:px-2 pt-0.5 sm:pt-1.5`}
       aria-label={`${player.name} Elindeki Kartlar`}
     >
-      {selectedIdx !== null && (
-        <div
-          className="fixed inset-0 z-30 lg:hidden"
-          onClick={() => {
-            setSelectedIdx(null);
-            setHoveredIdx(null);
-          }}
-          aria-hidden="true"
-        />
-      )}
-
       <div className="mb-0.5 sm:mb-1 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 rounded-full border border-amber-500/30 bg-black/65 px-2.5 sm:px-3 py-0.5 text-[0.6rem] sm:text-[0.68rem] font-display tracking-wider text-parchment shadow">
         <span className="h-2 w-2 rounded-full" style={{ background: player.color }} />
         <span>
@@ -116,7 +233,6 @@ export function HandDock({
             const playableNow = handPlayable && !locked && canPlay(cid);
             const reactableNow = isReactionWindow && !locked && Boolean(canReact?.(cid));
             const reactionLit = reactableNow || (isReactionWindow && !locked && isReactionCard);
-            const actionEnabled = playableNow || reactableNow;
             const glow = reactionLit ? "crimson" : playableNow ? "gold" : "none";
             const isFocused = focusedIdx === i;
 
@@ -127,85 +243,37 @@ export function HandDock({
             return (
               <div
                 key={`${cid}-${i}`}
-                className="card-draw-in relative flex shrink-0 flex-col items-center"
-                onMouseEnter={() => {
-                  if (canHoverPointer) setHoveredIdx(i);
+                className="relative flex shrink-0 flex-col items-center"
+                onMouseEnter={(e) => {
+                  if (canHoverPointer && selectedIdx === null) {
+                    setHoveredIdx(i);
+                    updateAnchorFromEl(e.currentTarget);
+                  }
                 }}
                 onMouseLeave={() => {
-                  if (canHoverPointer) setHoveredIdx((prev) => (prev === i ? null : prev));
+                  if (canHoverPointer && selectedIdx === null) {
+                    setHoveredIdx((prev) => (prev === i ? null : prev));
+                  }
                 }}
               >
-                {/* Hover / Tap Enlarged Portrait Card + Action Bar */}
-                {isFocused && (
-                  <div
-                    className="hand-popover modal-slide fixed bottom-[106px] left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] flex-col items-center overflow-y-auto rounded-lg border border-amber-400/65 bg-stone-950/95 p-2 shadow-[0_14px_38px_rgba(0,0,0,0.92)] lg:absolute lg:bottom-full lg:left-1/2 lg:mb-2.5 lg:z-40 lg:overflow-visible"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedIdx(null);
-                        setHoveredIdx(null);
-                      }}
-                      className="mb-1 flex items-center gap-1 self-end rounded border border-amber-500/35 bg-black/70 px-1.5 py-0.5 text-[0.6rem] text-parchment lg:hidden"
-                      aria-label="Kapat"
-                    >
-                      <X className="h-3 w-3" /> Kapat
-                    </button>
-                    <FaceUpCard card={card} variant="popover" glow={glow} locked={locked} />
-                    <div className="mt-2 flex w-full items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={!actionEnabled}
-                        onClick={() => {
-                          setSelectedIdx(null);
-                          setHoveredIdx(null);
-                          if (reactableNow && onReactCard) onReactCard(cid);
-                          else onPlayCard(i);
-                        }}
-                        className="btn-rune flex flex-1 items-center justify-center gap-1 py-1 text-[0.7rem] disabled:opacity-45"
-                      >
-                        <Play className="h-3 w-3" /> {reactableNow ? "TEPKİ VER" : "OYNA"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedIdx(null);
-                          setHoveredIdx(null);
-                          onPreviewCard(cid);
-                        }}
-                        title="Tam Boyut İncele"
-                        className="btn-rune px-2 py-1 text-[0.7rem]"
-                      >
-                        <Maximize2 className="h-3 w-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedIdx(null);
-                          setHoveredIdx(null);
-                          onDiscardCard(i);
-                        }}
-                        title="Kurgan Mezarlığına At"
-                        className="btn-rune btn-blood px-2 py-1 text-[0.7rem]"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
                     setHoveredIdx(null);
+                    updateAnchorFromEl(e.currentTarget);
                     setSelectedIdx((prev) => (prev === i ? null : i));
                   }}
-                  onDoubleClick={() => playableNow && onPlayCard(i)}
+                  onDoubleClick={() => {
+                    if (playableNow) {
+                      setSelectedIdx(null);
+                      setHoveredIdx(null);
+                      onPlayCard(i);
+                    }
+                  }}
                   style={{
                     transform: `translateY(${lift}px) rotate(${isFocused ? 0 : tilt}deg)`,
                   }}
-                  className="transition-transform duration-150 focus:outline-none"
+                  className="card-draw-in transition-transform duration-150 focus:outline-none"
                   aria-label={`${card.name} kartını incele`}
                 >
                   <FaceUpCard card={card} variant="dock" glow={glow} locked={locked} />
@@ -215,6 +283,8 @@ export function HandDock({
           })}
         </div>
       )}
+
+      {renderFocusedPopover()}
     </section>
   );
 }
