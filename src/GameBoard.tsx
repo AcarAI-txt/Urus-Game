@@ -315,6 +315,7 @@ export function GameBoard() {
     return () => window.clearTimeout(tid);
   }, [battleBanner?.id]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [holyHudOpen, setHolyHudOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [iosFsHint, setIosFsHint] = useState(false);
 
@@ -11510,6 +11511,111 @@ export function GameBoard() {
             )}
           </div>
         )}
+        {/* Masaüstü Kompakt Kutsal Şehirler HUD Pill (≥ 1024px) */}
+        <button
+          type="button"
+          onClick={() => setHolyHudOpen((v) => !v)}
+          className={`press-feedback hidden lg:flex absolute right-2 top-2 z-[40] items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-display font-bold shadow-lg backdrop-blur-sm transition ${
+            holyHudOpen
+              ? "border-amber-300 bg-amber-950/90 text-amber-100"
+              : "border-amber-500/45 bg-black/80 text-amber-200 hover:border-amber-300"
+          }`}
+          title="Kutsal Şehir Sahipliğini Görüntüle"
+        >
+          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-300" />
+          <span>
+            Kutsal {holy.filter((id) => owners[id]?.owner === mySeat).length}/{HOLY_WIN_GOAL}
+          </span>
+          <span className="flex items-center gap-1 border-l border-amber-500/30 pl-1.5">
+            {players
+              .filter((p) => activeSeats[p.id] !== false)
+              .map((p) => {
+                const cnt = holy.filter((id) => owners[id]?.owner === p.id).length;
+                return (
+                  <span key={p.id} className="inline-flex items-center gap-0.5 text-[0.65rem] text-stone-200" title={`${p.name}: ${cnt}`}>
+                    <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+                    {cnt}
+                  </span>
+                );
+              })}
+          </span>
+        </button>
+
+        {/* Kutsal Şehirler Hızlı Özet Popover (Mobil + Masaüstü) */}
+        {holyHudOpen && (
+          <>
+            <div className="fixed inset-0 z-[53] bg-black/35" onClick={() => setHolyHudOpen(false)} />
+            <div
+              className="modal-slide fixed inset-x-3 top-14 z-[54] mx-auto max-w-sm rounded-xl border border-amber-400/70 bg-stone-950/95 p-3 shadow-[0_14px_40px_rgba(0,0,0,0.95)] backdrop-blur-md lg:inset-x-auto lg:right-3 lg:top-12 lg:w-80"
+              role="dialog"
+              aria-label="Kutsal Şehirler Özeti"
+            >
+              <div className="mb-2 flex items-center justify-between border-b border-amber-500/30 pb-1.5">
+                <div className="flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-amber-200 uppercase">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-300" />
+                  Kutsal Şehirler ({HOLY_WIN_GOAL} Zafer)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHolyHudOpen(false)}
+                  className="press-feedback flex h-7 w-7 items-center justify-center rounded-md border border-stone-700 bg-stone-900 text-stone-300 hover:text-white"
+                  aria-label="Kutsal Şehir Özetini Kapat"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {players
+                  .filter((p) => activeSeats[p.id] !== false)
+                  .map((p) => {
+                    const cnt = holy.filter((id) => owners[id]?.owner === p.id).length;
+                    return (
+                      <span
+                        key={p.id}
+                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[0.65rem] ${
+                          p.id === mySeat
+                            ? "border-amber-400/65 bg-amber-950/60 text-amber-100"
+                            : "border-stone-800 bg-stone-900/80 text-stone-300"
+                        }`}
+                      >
+                        <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+                        <span className="font-semibold">{p.name.split(" ")[0]}:</span>
+                        <span className="font-bold text-amber-300">{cnt}/{HOLY_WIN_GOAL}</span>
+                      </span>
+                    );
+                  })}
+              </div>
+              <div className="grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto pr-0.5">
+                {holy.map((id) => {
+                  const cs = owners[id];
+                  const ownerIdx = cs?.owner ?? null;
+                  const ownerPl = ownerIdx !== null ? players[ownerIdx] : null;
+                  return (
+                    <div
+                      key={id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-stone-800 bg-stone-900/75 px-2.5 py-1.5 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/60"
+                          style={{ background: ownerPl ? ownerPl.color : "rgba(120,113,108,0.4)" }}
+                        />
+                        <span className="truncate font-display font-bold text-amber-100">{boardData[id].name}</span>
+                      </div>
+                      <span
+                        className="shrink-0 text-[0.65rem] font-semibold"
+                        style={ownerPl ? { color: ownerPl.color } : undefined}
+                      >
+                        {ownerPl ? ownerPl.name.split(" ")[0] : "Sahipsiz"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
         {/* Mobil Kompakt Üst Çubuk & 4 Han Özeti (< 1024px) */}
         <header className="mobile-landscape-header flex w-full max-w-[600px] shrink-0 flex-col gap-1 lg:hidden">
           <div className="flex flex-wrap items-center justify-between gap-1 rounded-md border border-amber-500/30 bg-black/75 px-2 py-1 shadow">
@@ -11526,6 +11632,33 @@ export function GameBoard() {
               <span className="text-[0.56rem] text-parchment/80">
                 D:{deckSize}
               </span>
+              {(() => {
+                const myHoly = holy.filter((id) => owners[id]?.owner === mySeat).length;
+                const leader = players
+                  .filter((p) => activeSeats[p.id] !== false)
+                  .map((p) => ({ p, cnt: holy.filter((id) => owners[id]?.owner === p.id).length }))
+                  .sort((a, b) => b.cnt - a.cnt)[0];
+                return (
+                  <button
+                    type="button"
+                    onClick={() => setHolyHudOpen((v) => !v)}
+                    className={`press-feedback inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[0.56rem] font-bold transition ${
+                      holyHudOpen
+                        ? "border-amber-300 bg-amber-900/80 text-amber-100"
+                        : "border-amber-500/45 bg-amber-950/60 text-amber-200 hover:border-amber-300"
+                    }`}
+                    title="Kutsal Şehir özetini aç"
+                  >
+                    <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-300" />
+                    <span>{myHoly}/{HOLY_WIN_GOAL}</span>
+                    {leader && leader.cnt > myHoly && leader.p.id !== mySeat && (
+                      <span className="inline-flex items-center gap-0.5 text-[0.5rem] text-stone-300">
+                        · <span className="h-1.5 w-1.5 rounded-full" style={{ background: leader.p.color }} />{leader.cnt}
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
               {!aiPlayers[turn] && winner === null && (
                 <span
                   className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-[0.56rem] font-bold ${
@@ -11841,7 +11974,26 @@ export function GameBoard() {
                   <div className="pointer-events-none absolute inset-0 border-2 sm:border-4" style={{ borderColor: ownerColor }} />
                 )}
                 {isBattle && <Swords className="absolute right-0.5 bottom-0.5 z-10 h-2 w-2 sm:h-3 sm:w-3 animate-pulse text-rose-400" strokeWidth={2} />}
-                {isHoly && <Star className="holy-star absolute left-0.5 top-0.5 h-2 w-2 sm:h-3 sm:w-3 fill-gold text-gold" strokeWidth={1.5} />}
+                {isHoly && (
+                  <span
+                    className="holy-star absolute left-0.5 top-0.5 z-[5] flex items-center justify-center rounded-full bg-black/80 p-[1.5px] ring-1 ring-amber-400/85 shadow-[0_0_8px_rgba(251,191,36,0.5)]"
+                    title="Kutsal Şehir"
+                  >
+                    <Star className="h-2 w-2 sm:h-2.5 sm:w-2.5 fill-gold text-gold" strokeWidth={1.6} />
+                  </span>
+                )}
+                {city && city.owner !== null && !corner && ownerColor && (
+                  <span
+                    key={`own-${sq.id}-${city.owner}`}
+                    className="city-conquer-pop pointer-events-none absolute bottom-0.5 left-0.5 z-[5] inline-flex items-center gap-0.5 rounded-full border border-black/85 bg-black/85 px-1 py-px shadow"
+                    title={`Sahip: ${players[city.owner].name}`}
+                  >
+                    <span className="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full" style={{ background: ownerColor }} />
+                    <span className="hidden sm:inline font-display text-[0.44rem] font-bold leading-none text-stone-100">
+                      {players[city.owner].name.slice(0, 1).toUpperCase()}
+                    </span>
+                  </span>
+                )}
                 {city && (city.taht || city.kale || city.vebaTurns > 0 || city.noRentTurns > 0 || city.alamutProtected || city.kacisProtectedTurns > 0 || city.corCursed) && (
                   <div className="absolute right-0.5 top-0.5 flex gap-0.5">
                     {city.taht && <Crown className="h-2 w-2 sm:h-3 sm:w-3 text-gold" strokeWidth={2} />}

@@ -127,7 +127,7 @@ export function HandDock({
             return (
               <div
                 key={`${cid}-${i}`}
-                className="relative flex shrink-0 flex-col items-center"
+                className="card-draw-in relative flex shrink-0 flex-col items-center"
                 onMouseEnter={() => {
                   if (canHoverPointer) setHoveredIdx(i);
                 }}
@@ -138,7 +138,7 @@ export function HandDock({
                 {/* Hover / Tap Enlarged Portrait Card + Action Bar */}
                 {isFocused && (
                   <div
-                    className="hand-popover fixed bottom-[106px] left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] flex-col items-center overflow-y-auto rounded-lg border border-amber-400/65 bg-stone-950/95 p-2 shadow-[0_14px_38px_rgba(0,0,0,0.92)] lg:absolute lg:bottom-full lg:left-1/2 lg:mb-2.5 lg:z-40 lg:overflow-visible"
+                    className="hand-popover modal-slide fixed bottom-[106px] left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] flex-col items-center overflow-y-auto rounded-lg border border-amber-400/65 bg-stone-950/95 p-2 shadow-[0_14px_38px_rgba(0,0,0,0.92)] lg:absolute lg:bottom-full lg:left-1/2 lg:mb-2.5 lg:z-40 lg:overflow-visible"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
