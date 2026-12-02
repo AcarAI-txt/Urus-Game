@@ -26,15 +26,19 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { AI_PROFILE_BY_ID, AI_ROSTER, DOCTRINE_LABELS, pickRandomAiProfiles, type AiDoctrine } from "../aiEngine";
+import { getAvatarById, getSeatAvatar, TURKISH_AVATARS } from "../avatarsData";
 import { pickRandomKhanName, validatePlayerName } from "../nameFilter";
 import { getAudioPrefs, setAudioMuted, setMusicVolume, setSfxVolume, type AudioPrefs } from "../sound";
 import type { GameMode, PublicLobbySummary, RoomInfo } from "../multiplayer";
+import { AvatarPickerModal } from "./AvatarPickerModal";
 
 export type HomeTab = "lobbies" | "ranked" | "ai" | "shop";
 export type CapacityOption = 3 | 4 | 5;
 
 export interface CreateRoomOptions {
   playerName: string;
+  avatarId?: string;
   fillWithAi: boolean;
   mode: GameMode;
   isPublic: boolean;
@@ -44,6 +48,8 @@ export interface CreateRoomOptions {
 
 interface HomeScreenProps {
   initialName: string;
+  selectedAvatarId: string;
+  onChangeAvatar: (avatarId: string) => void;
   wsUrl: string;
   onChangeWsUrl: (url: string) => void;
   connected: boolean;
@@ -54,13 +60,13 @@ interface HomeScreenProps {
   publicLobbies: PublicLobbySummary[];
   onRefreshLobbies: () => void;
   onCreateRoom: (opts: CreateRoomOptions) => void;
-  onJoinRoom: (code: string, playerName: string) => void;
+  onJoinRoom: (code: string, playerName: string, avatarId?: string) => void;
   onSpectateRoom?: (code: string) => void;
-  onQuickMatch: (playerName: string, mode: GameMode, maxPlayers?: CapacityOption) => void;
+  onQuickMatch: (playerName: string, mode: GameMode, maxPlayers?: CapacityOption, avatarId?: string) => void;
   onToggleAiFill: (fillWithAi: boolean) => void;
   onStartMultiplayer: () => void;
   onLeaveRoom: () => void;
-  onStartAiSolo: (playerName: string) => void;
+  onStartAiSolo: (playerName: string, selectedAiIds?: string[], avatarId?: string) => void;
   onOpenCatalog?: () => void;
 }
 
@@ -122,6 +128,8 @@ function readLocalStats(): { games: number; wins: number; holyCaptures: number }
 
 export function HomeScreen({
   initialName,
+  selectedAvatarId,
+  onChangeAvatar,
   wsUrl,
   onChangeWsUrl,
   connected,
@@ -143,6 +151,22 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const [tab, setTab] = useState<HomeTab>("lobbies");
   const [name, setName] = useState(initialName || "Bilge Kağan");
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [selectedAiIds, setSelectedAiIds] = useState<string[]>(["boru-han", "tomris-hatun", "alp-er-tunga"]);
+  const [aiDoctrineFilter, setAiDoctrineFilter] = useState<"all" | AiDoctrine>("all");
+  const myAvatar = getAvatarById(selectedAvatarId);
+  const toggleAiSelection = (aiId: string) => {
+    setSelectedAiIds((prev) => {
+      if (prev.includes(aiId)) {
+        return prev;
+      }
+      return [...prev.slice(1), aiId];
+    });
+  };
+  const randomizeAiOpponents = () => {
+    const picks = pickRandomAiProfiles(3, [selectedAvatarId]);
+    if (picks.length === 3) setSelectedAiIds(picks.map((p) => p.id));
+  };
   const [lobbyFilter, setLobbyFilter] = useState<"all" | GameMode | "live">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [createMode, setCreateMode] = useState<GameMode>("normal");
@@ -431,6 +455,23 @@ export function HomeScreen({
           {!room && (
             <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-stone-950/85 p-3 backdrop-blur-md gilded-border">
               <div className="flex min-w-[260px] flex-1 flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarPicker(true)}
+                  className="group flex items-center gap-2 rounded-lg border border-amber-500/55 bg-stone-900/90 px-2.5 py-1.5 text-left transition hover:border-amber-300 gold-glow-hover"
+                  title="36 Türk Lideri & Savaşçısı arasından avatar seç"
+                >
+                  <img
+                    src={myAvatar.img}
+                    alt={myAvatar.name}
+                    className="h-9 w-9 shrink-0 rounded border border-amber-400/70 object-cover object-top"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-cinzel font-bold text-amber-300 uppercase">AVATAR ({TURKISH_AVATARS.length})</div>
+                    <div className="max-w-[105px] truncate text-xs font-semibold text-amber-100">{myAvatar.name}</div>
+                  </div>
+                </button>
+
                 <label
                   htmlFor="kagan-name-input"
                   className="whitespace-nowrap font-cinzel text-xs font-bold tracking-wider text-amber-300"
@@ -563,18 +604,21 @@ export function HomeScreen({
                     : willBeAi
                       ? `${SEAT_AI_DEFAULTS[s.seat]} (Tengri YZ)`
                       : "Kağan Bekleniyor...";
+                  const seatAv = s.occupied ? getSeatAvatar(s.seat, s.avatarId) : getSeatAvatar(s.seat);
                   return (
                     <div
                       key={s.seat}
-                      className={`flex items-center gap-3 rounded-lg border px-3.5 py-3 ${
+                      className={`flex items-center gap-3 rounded-lg border px-3.5 py-2.5 ${
                         s.occupied
                           ? "border-amber-500/50 bg-stone-900/90"
                           : "border-stone-800 bg-stone-950/75 opacity-80"
                       }`}
                     >
-                      <span
-                        className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/80"
-                        style={{ background: SEAT_COLORS[s.seat] }}
+                      <img
+                        src={seatAv.img}
+                        alt={label ?? ""}
+                        className="h-10 w-10 shrink-0 rounded border object-cover object-top"
+                        style={{ borderColor: SEAT_COLORS[s.seat] }}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-cinzel text-xs font-bold text-amber-100">{label}</div>
@@ -1267,47 +1311,123 @@ export function HomeScreen({
                 </section>
               )}
 
-              {/* SEKME 3: YAPAY ZEKA KURULTAYI */}
+              {/* SEKME 3: YAPAY ZEKA KURULTAYI (36 KARAKTER & 8 STRATEJİ DOKTRİNİ) */}
               {tab === "ai" && (
-                <section className="flex flex-col gap-4 rounded-lg bg-stone-950/85 p-5 backdrop-blur-md gilded-border shadow-2xl">
-                  <div className="flex items-center gap-2.5 border-b border-amber-900/40 pb-3">
-                    <Bot className="h-6 w-6 text-cyan-400" />
-                    <div>
-                      <h2 className="font-cinzel text-lg font-bold tracking-wider text-amber-200">
-                        YAPAY ZEKA KURULTAYI (1v3)
-                      </h2>
-                      <p className="text-xs text-stone-400">
-                        İnternet gerektirmeyen solo akın ve strateji talimi.
-                      </p>
+                <section className="flex flex-col gap-4 rounded-lg bg-stone-950/85 p-4 sm:p-5 backdrop-blur-md gilded-border shadow-2xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/40 pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <Bot className="h-6 w-6 text-cyan-400" />
+                      <div>
+                        <h2 className="font-cinzel text-base sm:text-lg font-bold tracking-wider text-amber-200">
+                          YAPAY ZEKA KURULTAYI (1v3 · {AI_ROSTER.length} ÖZGÜN KAĞAN)
+                        </h2>
+                        <p className="text-xs text-stone-400">
+                          8 farklı yapay zeka doktrininden ({AI_ROSTER.length} Türk komutanı arasından) 3 rakip seç veya rastgele karıştır.
+                        </p>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={randomizeAiOpponents}
+                      className="flex items-center gap-1.5 rounded border border-cyan-500/50 bg-cyan-950/50 px-3 py-1.5 font-cinzel text-xs font-bold text-cyan-200 hover:bg-cyan-900/60"
+                    >
+                      <Dices className="h-3.5 w-3.5" /> RASTGELE 3 RAKİP SEÇ
+                    </button>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="rounded-lg border border-rose-500/35 bg-stone-900/75 p-3">
-                      <div className="font-cinzel text-sm font-bold text-rose-300">Börü Han</div>
-                      <div className="text-[11px] font-semibold text-stone-400">Saldırgan Kağan</div>
-                      <p className="mt-1 text-xs text-stone-300">Sürekli akın arar, yüksek riskle Kutsal Şehir zorlar.</p>
-                    </div>
-                    <div className="rounded-lg border border-emerald-500/35 bg-stone-900/75 p-3">
-                      <div className="font-cinzel text-sm font-bold text-emerald-300">Tomris Hatun</div>
-                      <div className="text-[11px] font-semibold text-stone-400">Savunmacı Kağan</div>
-                      <p className="mt-1 text-xs text-stone-300">Kale ve Taht kurar, savunma/iptal kartlarını saklar.</p>
-                    </div>
-                    <div className="rounded-lg border border-cyan-500/35 bg-stone-900/75 p-3">
-                      <div className="font-cinzel text-sm font-bold text-cyan-300">Alp Er Tunga</div>
-                      <div className="text-[11px] font-semibold text-stone-400">Fırsatçı Kağan</div>
-                      <p className="mt-1 text-xs text-stone-300">Ekonomi, sabotaj ve tepki zincirleriyle zayıf anı kollar.</p>
-                    </div>
+                  {/* Seçili 3 Rakip Özet Kartları */}
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {selectedAiIds.map((aiId, slotIdx) => {
+                      const prof = AI_PROFILE_BY_ID[aiId] ?? AI_ROSTER[slotIdx];
+                      const av = getAvatarById(prof.avatarId);
+                      const docMeta = DOCTRINE_LABELS[prof.doctrine];
+                      return (
+                        <div key={`${prof.id}-${slotIdx}`} className="flex items-center gap-3 rounded-lg border border-amber-500/45 bg-stone-900/85 p-2.5">
+                          <img src={av.img} alt={prof.name} className="h-12 w-12 shrink-0 rounded border border-amber-400/70 object-cover object-top" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="truncate font-cinzel text-xs font-bold text-amber-100">{prof.name}</span>
+                              <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold ${docMeta.colorClass}`}>
+                                {prof.badge}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-stone-300">{prof.description}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Doktrin Filtreleri */}
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAiDoctrineFilter("all")}
+                      className={`rounded border px-2 py-1 font-cinzel text-[10px] font-bold transition ${
+                        aiDoctrineFilter === "all"
+                          ? "border-amber-400 bg-amber-950/75 text-amber-200"
+                          : "border-stone-700 bg-stone-900/80 text-stone-400 hover:text-stone-200"
+                      }`}
+                    >
+                      Tümü ({AI_ROSTER.length})
+                    </button>
+                    {(Object.keys(DOCTRINE_LABELS) as AiDoctrine[]).map((doc) => (
+                      <button
+                        key={doc}
+                        type="button"
+                        onClick={() => setAiDoctrineFilter(doc)}
+                        className={`rounded border px-2 py-1 font-cinzel text-[10px] font-bold transition ${
+                          aiDoctrineFilter === doc
+                            ? "border-amber-400 bg-amber-950/75 text-amber-200"
+                            : "border-stone-700 bg-stone-900/80 text-stone-400 hover:text-stone-200"
+                        }`}
+                      >
+                        {DOCTRINE_LABELS[doc].label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 36 Yapay Zeka Seçim Izgarası */}
+                  <div className="grid max-h-[260px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">
+                    {AI_ROSTER.filter((p) => aiDoctrineFilter === "all" || p.doctrine === aiDoctrineFilter).map((prof) => {
+                      const av = getAvatarById(prof.avatarId);
+                      const isPicked = selectedAiIds.includes(prof.id);
+                      const docMeta = DOCTRINE_LABELS[prof.doctrine];
+                      return (
+                        <button
+                          key={prof.id}
+                          type="button"
+                          onClick={() => toggleAiSelection(prof.id)}
+                          className={`flex items-center gap-2 rounded-lg border p-2 text-left transition ${
+                            isPicked
+                              ? "border-amber-400 bg-amber-950/55 ring-1 ring-amber-400/70"
+                              : "border-stone-700/70 bg-stone-900/65 hover:border-amber-500/50"
+                          }`}
+                        >
+                          <img src={av.img} alt={prof.name} className="h-10 w-10 shrink-0 rounded border border-amber-500/40 object-cover object-top" loading="lazy" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="truncate font-cinzel text-[11px] font-bold text-amber-100">{prof.name}</span>
+                              {isPicked && <Check className="h-3.5 w-3.5 shrink-0 text-amber-300" />}
+                            </div>
+                            <span className={`inline-block rounded border px-1 py-0.5 text-[9px] font-semibold ${docMeta.colorClass}`}>
+                              {prof.badge}
+                            </span>
+                            <p className="mt-0.5 line-clamp-1 text-[10px] text-stone-400">{prof.description}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div>
                     <button
                       type="button"
                       disabled={!nameCheck.ok}
-                      onClick={() => nameCheck.ok && onStartAiSolo(nameCheck.name)}
+                      onClick={() => nameCheck.ok && onStartAiSolo(nameCheck.name, selectedAiIds, selectedAvatarId)}
                       className="amber-gradient-btn flex items-center gap-2 rounded px-6 py-2.5 font-cinzel text-sm font-bold tracking-wider text-black shadow-lg transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-45 gold-glow-hover"
                     >
-                      <Play className="h-4 w-4" /> YAPAY ZEKAYA KARŞI SEFERİ BAŞLAT
+                      <Play className="h-4 w-4" /> SEÇİLİ 3 KAĞANA KARŞI SEFERİ BAŞLAT
                     </button>
                   </div>
                 </section>
@@ -1453,6 +1573,13 @@ export function HomeScreen({
             )}
           </div>
         </div>
+      )}
+      {showAvatarPicker && (
+        <AvatarPickerModal
+          selectedId={selectedAvatarId}
+          onSelect={(avId) => onChangeAvatar(avId)}
+          onClose={() => setShowAvatarPicker(false)}
+        />
       )}
     </div>
   );

@@ -80,6 +80,7 @@ import {
 } from "./multiplayer";
 import { buildDuelConfigFromCard } from "./duelHelpers";
 import {
+  AI_PROFILE_BY_ID,
   DEFAULT_AI_PLAYERS,
   getAiProfile,
   pickAiCancelDefenseCard,
@@ -93,10 +94,12 @@ import {
   pickBestEmptyCity,
   pickBestOwnCityToFortify,
   pickLeadingRival,
+  pickRandomAiProfiles,
   shouldAiAcquireCity,
   shouldAiAttackBoardSquare,
   shouldAiBuyCard,
 } from "./aiEngine";
+import { loadSavedAvatarId, saveAvatarId } from "./avatarsData";
 import {
   defaultDuelConfig,
   findAdjacentRivalCities,
@@ -283,13 +286,13 @@ export function GameBoard() {
       const now = Date.now();
       setCornerCards((prev) => {
         const filtered = prev.filter((c) => c.expiresAt > now && !curIds.has(c.uid));
-        const added = newlyRemoved.map((c) => ({ ...c, expiresAt: now + 2000 }));
+        const added = newlyRemoved.map((c) => ({ ...c, expiresAt: now + 4000 }));
         return [...filtered, ...added].slice(-2);
       });
       const tid = window.setTimeout(() => {
         const checkNow = Date.now();
         setCornerCards((prev) => prev.filter((c) => c.expiresAt > checkNow));
-      }, 2050);
+      }, 4050);
       return () => window.clearTimeout(tid);
     }
   }, [stagedCards]);
@@ -302,9 +305,10 @@ export function GameBoard() {
   useEffect(() => {
     if (!battleBanner) return;
     const bid = battleBanner.id;
+    const stayMs = battleBanner.blockerCardId ? 4800 : 3400;
     const tid = window.setTimeout(() => {
       setBattleBanner((cur) => (cur?.id === bid ? null : cur));
-    }, 3200);
+    }, stayMs);
     return () => window.clearTimeout(tid);
   }, [battleBanner?.id]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -358,6 +362,7 @@ export function GameBoard() {
       return "Bilge Kağan";
     }
   });
+  const [preferredAvatarId, setPreferredAvatarId] = useState<string>(() => loadSavedAvatarId());
   const TURN_TIME_SECONDS = 25;
   const [turnSeconds, setTurnSeconds] = useState<number>(TURN_TIME_SECONDS);
   const [syncedTimerPaused, setSyncedTimerPaused] = useState<boolean>(false);
@@ -464,7 +469,7 @@ export function GameBoard() {
   const bayezidContRef = useRef<(() => void) | null>(null);
   const duelTempRef = useRef<DuelModal | null>(null);
   const postDuelHookRef = useRef<(() => void) | null>(null);
-  const akinLoseContRef = useRef<((saved: boolean) => void) | null>(null);
+  const akinLoseContRef = useRef<((saved: boolean, savedByCardId?: string) => void) | null>(null);
   const bolVeYonetContRef = useRef<(() => void) | null>(null);
   const optionalOfferContRef = useRef<((useIt: boolean) => void) | null>(null);
 
@@ -526,18 +531,28 @@ export function GameBoard() {
     setFlashSq(sq);
     later(() => setFlashSq((cur) => (cur === sq ? null : cur)), 2200);
   };
-  const triggerBattleBanner = (cfg: DuelConfig, won: boolean, scoreText: string, customSubline?: string) => {
+  const triggerBattleBanner = (
+    cfg: Pick<DuelConfig, "atk" | "def" | "sq" | "compensationInsteadOfCity" | "winEmptyCity">,
+    won: boolean,
+    scoreText: string,
+    customSubline?: string,
+    blocker?: { playerId: number; cardId: string; customHeadline?: string },
+  ) => {
     const atkP = playersRef.current[cfg.atk];
     const defP = playersRef.current[cfg.def];
     const sqName = boardData[cfg.sq]?.name ?? "Şehir";
     if (!atkP || !defP) return;
-    const headline = won
-      ? cfg.compensationInsteadOfCity > 0
-        ? `${atkP.name.toUpperCase()} ZAFER KAZANDI!`
-        : cfg.winEmptyCity
-          ? `${sqName.toUpperCase()} YERLE BİR OLDU!`
-          : `${sqName.toUpperCase()} FETHEDİLDİ!`
-      : `${sqName.toUpperCase()} ${defP.name.toUpperCase()} ELİNDE KALDI!`;
+    const blockerP = blocker ? playersRef.current[blocker.playerId] : undefined;
+    const blockerCard = blocker ? cardById(blocker.cardId) : undefined;
+    const headline =
+      blocker?.customHeadline ??
+      (won
+        ? cfg.compensationInsteadOfCity > 0
+          ? `${atkP.name.toUpperCase()} ZAFER KAZANDI!`
+          : cfg.winEmptyCity
+            ? `${sqName.toUpperCase()} YERLE BİR OLDU!`
+            : `${sqName.toUpperCase()} FETHEDİLDİ!`
+        : `${sqName.toUpperCase()} ${defP.name.toUpperCase()} ELİNDE KALDI!`);
     const subline =
       customSubline ??
       (won ? `${atkP.name} (${scoreText}) savunmayı kırdı` : `${defP.name} (${scoreText}) akını püskürttü`);
@@ -547,14 +562,21 @@ export function GameBoard() {
       atkId: atkP.id,
       atkName: atkP.name,
       atkColor: atkP.color,
+      atkAvatarId: atkP.avatarId,
       defId: defP.id,
       defName: defP.name,
       defColor: defP.color,
+      defAvatarId: defP.avatarId,
       sqName,
       won,
       scoreText,
       headline,
       subline,
+      blockerId: blockerP?.id,
+      blockerName: blockerP?.name,
+      blockerAvatarId: blockerP?.avatarId,
+      blockerCardId: blocker?.cardId,
+      blockerCardName: blockerCard?.name,
     });
   };
   const addLog = (text: string) => setLog((l) => [{ id: ++logId.current, text }, ...l].slice(0, 18));
@@ -672,7 +694,13 @@ export function GameBoard() {
   }
 
   // ---------- Kart motoru & Anında Tetiklenen Kartlar ----------
-  function stageCard(playerId: number, cardId: string, role: "primary" | "reaction" = "primary", autoClearMs = 3000) {
+  function stageCard(
+    playerId: number,
+    cardId: string,
+    role: "primary" | "reaction" = "primary",
+    autoClearMs = 4200,
+    note?: string,
+  ) {
     const uid = ++stageUidRef.current;
     const cardDef = cardById(cardId);
     const curM = modalRef.current;
@@ -695,7 +723,7 @@ export function GameBoard() {
     setCardHold(true);
     later(() => setCardHold(false), 900);
 
-    setStagedCards((prev) => [...prev, { uid, cardId, playerId, role: effectiveRole, status: "entering", warPinned }]);
+    setStagedCards((prev) => [...prev, { uid, cardId, playerId, role: effectiveRole, status: "entering", warPinned, note }]);
     later(() => {
       setStagedCards((prev) => prev.map((c) => (c.uid === uid && c.status === "entering" ? { ...c, status: "active" } : c)));
     }, 220);
@@ -2395,7 +2423,20 @@ export function GameBoard() {
                 banaMi.id,
                 bIdx,
                 () => {
-                  addLog(`🎭 Bana mı Aldın! ${banaMi.name}, ${boardData[sq].name} şehrini kaptı!`);
+                  const stealNote = `${banaMi.name} “Bana mı Aldın?” kartını oynadı → ${boardData[sq].name} şehri ${banaMi.name} adlı oyuncuya geçti!`;
+                  addLog(`🎭 ${stealNote}`);
+                  stageCard(banaMi.id, "bana-mi-aldin", "reaction", 5000, stealNote);
+                  triggerBattleBanner(
+                    { atk: pi, def: banaMi.id, sq, compensationInsteadOfCity: 0, winEmptyCity: false },
+                    true,
+                    "TAHT GASPI",
+                    stealNote,
+                    {
+                      playerId: banaMi.id,
+                      cardId: "bana-mi-aldin",
+                      customHeadline: `${boardData[sq].name.toUpperCase()} → ${banaMi.name.toUpperCase()}!`,
+                    },
+                  );
                   finishAcquire(banaMi.id);
                 },
                 () => finishAcquire(pi),
@@ -3232,6 +3273,13 @@ export function GameBoard() {
       def,
       idx,
       (card) => {
+        const announceBlocked = (reason: string) => {
+          addLog(reason);
+          stageCard(def, card.id, "reaction", 5000, reason);
+          triggerBattleBanner(cfg, false, "İPTAL EDİLDİ", reason, { playerId: def, cardId: card.id });
+          finishInterruptedAkin();
+        };
+
         if (card.id === "savunma-kurt-kapani") {
           addLog(`🪤 Kurt Kapanı kuruldu: Savunan kazanırsa saldıran +200 Asker ödeyecek!`);
           enterDuelEngine({ ...cfg, defCardsUsed: cfg.defCardsUsed + 1, kurtKapaniBonus: 200 });
@@ -3248,14 +3296,12 @@ export function GameBoard() {
           return;
         }
         if (card.id === "yeni-elbis-han" || card.id === "yeni-spartacus" || card.id === "yeni-haltija" || card.id === "yeni-emegenler") {
-          addLog(`⚔️ ${card.name}! ${boardData[cfg.sq].name} akını durduruldu!`);
-          finishInterruptedAkin();
+          announceBlocked(`⚔️ ${playersRef.current[def].name} “${card.name}” kartını oynadı — ${boardData[cfg.sq].name} akını durduruldu!`);
           return;
         }
         if (card.id === "tepki-seyit-onbasi") {
           updatePlayers((ps) => ps.map((p, i) => (i === atk ? { ...p, position: 0 } : p)));
-          addLog(`💥 Seyit Onbaşı'nın Mermisi! Akın püskürtüldü ve ${playersRef.current[atk].name} Er Meydanı'na fırlatıldı!`);
-          finishInterruptedAkin();
+          announceBlocked(`💥 ${playersRef.current[def].name} “Seyit Onbaşı'nın Mermisi” oynadı — akın püskürtüldü!`);
           return;
         }
 
@@ -3266,8 +3312,7 @@ export function GameBoard() {
             addLog(`🛡️ Plevne Ruhu! ${playersRef.current[atk].name} bankaya 300 Asker ödeyip akına devam ediyor!`);
             enterDuelEngine({ ...cfg, defCardsUsed: cfg.defCardsUsed + 1 });
           } else {
-            addLog(`🛡️ Plevne Ruhu! ${playersRef.current[atk].name} 300 ödeyemedi; akın iptal oldu!`);
-            finishInterruptedAkin();
+            announceBlocked(`🛡️ ${playersRef.current[def].name} “Plevne Ruhu” oynadı — ${playersRef.current[atk].name} 300 ödeyemedi, akın başarısız!`);
           }
           return;
         }
@@ -3280,8 +3325,7 @@ export function GameBoard() {
               i === atk ? { ...p, position: back, soldiers: p.soldiers - comp } : i === def ? { ...p, soldiers: p.soldiers + comp } : p,
             ),
           );
-          addLog(`🪓 Kemiksiz Ivar! ${playersRef.current[atk].name} 3 kare geri gitti ve ${comp} Asker tazminat ödedi.`);
-          finishInterruptedAkin();
+          announceBlocked(`🪓 ${playersRef.current[def].name} “Kemiksiz Ivar” oynadı — akın iptal edildi (${comp} Asker tazminat)!`);
           return;
         }
 
@@ -3299,8 +3343,7 @@ export function GameBoard() {
             });
             return;
           }
-          addLog(`🎭 ${card.name}! Yönlendirilecek başka rakip şehri bulunamadığı için akın iptal edildi!`);
-          finishInterruptedAkin();
+          announceBlocked(`🎭 ${playersRef.current[def].name} “${card.name}” oynadı — başka hedef kalmadığı için akın iptal!`);
           return;
         }
         if (card.id === "yeni-sazakan") {
@@ -3310,7 +3353,10 @@ export function GameBoard() {
         }
 
         const eff = getEffect(card, "akin_iptal");
-        addLog(`${playersRef.current[def].name} “${card.name}” ile ${boardData[cfg.sq].name} akınını iptal etti!`);
+        const blockText = `${playersRef.current[def].name} “${card.name}” kartını oynayarak ${boardData[cfg.sq].name} akınını iptal etti!`;
+        addLog(blockText);
+        stageCard(def, card.id, "reaction", 5000, blockText);
+        triggerBattleBanner(cfg, false, "İPTAL EDİLDİ", blockText, { playerId: def, cardId: card.id });
 
         if (eff?.saldiran_sira_kaybi) {
           updatePlayers((ps) =>
@@ -4328,9 +4374,20 @@ export function GameBoard() {
         !cfg.ignoreTrapCards &&
         (cfg.defCardLimit === null || cfg.defCardsUsed < cfg.defCardLimit)
       ) {
-        akinLoseContRef.current = (saved) => {
+        akinLoseContRef.current = (saved, savedByCardId) => {
           if (saved) {
-            triggerBattleBanner(cfg, false, `${aTot} – ${dTot}`, `${playersRef.current[cfg.def].name} savunma kartıyla şehri korudu!`);
+            const blockerCardName = savedByCardId ? cardById(savedByCardId)?.name : undefined;
+            const note = blockerCardName
+              ? `${playersRef.current[cfg.def].name} “${blockerCardName}” kartını oynadı — ${boardData[cfg.sq].name} korundu, akın başarısız!`
+              : `${playersRef.current[cfg.def].name} savunma kartıyla şehri korudu!`;
+            if (savedByCardId) stageCard(cfg.def, savedByCardId, "reaction", 5000, note);
+            triggerBattleBanner(
+              cfg,
+              false,
+              `${aTot} – ${dTot}`,
+              note,
+              savedByCardId ? { playerId: cfg.def, cardId: savedByCardId } : undefined,
+            );
             finishInterruptedAkin();
           } else {
             resolveAkinOutcome(cfg, true, `${aTot} – ${dTot}`);
@@ -4361,19 +4418,19 @@ export function GameBoard() {
       () => {
         if (cid === "savunma-lagertha") {
           addLog(`🛡️ Lagertha (Kalkan Duvarı)! Savaş berabere sayıldı; ${boardData[cfg.sq].name} korundu!`);
-          cont(true);
+          cont(true, cid);
           return;
         }
         if (cid === "yeni-ya-istiklal") {
           addLog(`🇹🇷 Ya İstiklal Ya Ölüm! Halk direndi, akın başarısız sayıldı ve ${boardData[cfg.sq].name} korundu!`);
-          cont(true);
+          cont(true, cid);
           return;
         }
         if (cid === "etki-umay-ana") {
           addToBank(-400);
           updatePlayers((ps) => ps.map((p, i) => (i === def ? { ...p, soldiers: p.soldiers + 400 } : p)));
           addLog(`✨ Umay Ana'nın Şefkati! ${playersRef.current[def].name} son şehrini korudu ve bankadan +400 Asker aldı!`);
-          cont(true);
+          cont(true, cid);
           return;
         }
         if (cid === "etki-ricat") {
@@ -4384,7 +4441,7 @@ export function GameBoard() {
             ),
           );
           addLog(`🏃 Taktiksel Ricat! ${playersRef.current[def].name} şehri korudu ve ${comp} Asker tazminat aldı!`);
-          cont(true);
+          cont(true, cid);
           return;
         }
         if (cid === "savunma-yakip-yikma") {
@@ -4413,7 +4470,7 @@ export function GameBoard() {
           addLog(
             `📜 Bilge Kağan'ın Öğüdü: Şehir korundu, ${playersRef.current[atk].name} savunandan ${stolenCards.length} kart çekti!`,
           );
-          cont(true);
+          cont(true, cid);
           return;
         }
         if (cid === "yeni-bigfoot") {
@@ -4725,11 +4782,60 @@ export function GameBoard() {
           }
         }
 
-        if (won && holyRef.current.includes(cfg.sq) && cfg.compensationInsteadOfCity === 0 && !cfg.winEmptyCity) {
+        if (holy && cfg && won && holyRef.current.includes(cfg.sq) && cfg.compensationInsteadOfCity === 0 && !cfg.winEmptyCity) {
           if (maybeTriggerKutsalIttifak(cfg.atk, nextOwners, () => finishInterruptedAkin())) return;
         }
 
-        finishInterruptedAkin();
+        const finishFinalAkin = () => finishInterruptedAkin();
+
+        if (won && cfg.compensationInsteadOfCity === 0 && !cfg.winEmptyCity && cfg.winReturnToPrevOwner === 0 && nextOwners[cfg.sq]?.owner === cfg.atk) {
+          const banaMi = playersRef.current.find(
+            (p) => p.id !== cfg.atk && activeSeatsRef.current[p.id] !== false && p.hand.includes("bana-mi-aldin"),
+          );
+          if (banaMi) {
+            askOptionalCard(
+              banaMi.id,
+              "bana-mi-aldin",
+              "Bana mı Aldın?",
+              `${playersRef.current[cfg.atk].name}, ${city} şehrini fethetti! Kartı oynayıp şehri anında kendi üstüne almak ister misin?`,
+              (useIt) => {
+                if (useIt) {
+                  const bIdx = playersRef.current[banaMi.id].hand.indexOf("bana-mi-aldin");
+                  if (bIdx !== -1) {
+                    playWithReaction(
+                      banaMi.id,
+                      bIdx,
+                      () => {
+                        const nextBanaOwners = updateOwners((own) => ({
+                          ...own,
+                          [cfg.sq]: { ...own[cfg.sq], owner: banaMi.id, lastCapturedRound: roundRef.current, prevOwner: cfg.atk },
+                        }));
+                        const hijackNote = `${banaMi.name} “Bana mı Aldın?” kartını oynadı → ${city} şehri ${banaMi.name} adlı oyuncuya geçti!`;
+                        addLog(`🎭 ${hijackNote}`);
+                        stageCard(banaMi.id, "bana-mi-aldin", "reaction", 5000, hijackNote);
+                        triggerFlashSquare(cfg.sq);
+                        triggerBattleBanner(cfg, true, scoreText, hijackNote, {
+                          playerId: banaMi.id,
+                          cardId: "bana-mi-aldin",
+                          customHeadline: `${city.toUpperCase()} → ${banaMi.name.toUpperCase()} GASP ETTİ!`,
+                        });
+                        const bw = checkWin(nextBanaOwners, holyRef.current);
+                        if (bw !== null) declareWinner(bw);
+                        else finishFinalAkin();
+                      },
+                      finishFinalAkin,
+                    );
+                    return;
+                  }
+                }
+                finishFinalAkin();
+              },
+            );
+            return;
+          }
+        }
+
+        finishFinalAkin();
       };
 
       if (cfg.subedeyStep === 2) {
@@ -5021,6 +5127,8 @@ export function GameBoard() {
 
   function newGame(opts?: {
     names?: Record<number, string>;
+    avatarIds?: Record<number, string>;
+    aiProfileIds?: Record<number, string>;
     activeMap?: Record<number, boolean>;
     aiMap?: Record<number, boolean>;
     initialLog?: string;
@@ -5044,10 +5152,14 @@ export function GameBoard() {
     const seatMap = opts?.activeMap ?? activeSeatsRef.current;
     const pFresh = freshPlayers().map((p) => {
       const customName = opts?.names?.[p.id];
+      const customAvatar = opts?.avatarIds?.[p.id];
+      const customAiProfile = opts?.aiProfileIds?.[p.id];
       const isAct = seatMap[p.id] !== false;
       return {
         ...p,
         name: customName ?? playersRef.current[p.id]?.name ?? p.name,
+        avatarId: customAvatar ?? playersRef.current[p.id]?.avatarId ?? p.avatarId,
+        aiProfileId: customAiProfile ?? playersRef.current[p.id]?.aiProfileId ?? p.aiProfileId,
         position: isAct ? 0 : -1,
         soldiers: isAct ? p.soldiers : 0,
         hand: isAct ? p.hand : [],
@@ -5696,14 +5808,20 @@ export function GameBoard() {
         if (playersRef.current[cfg.def].soldiers < 500) return;
         addToBank(500);
         updatePlayers((ps) => ps.map((p, i) => (i === cfg.def ? { ...p, soldiers: p.soldiers - 500 } : p)));
-        addLog(`🛡️ Orada Dur: ${playersRef.current[cfg.def].name} 500 ödeyip ${boardData[cfg.sq].name}'i tuttu!`);
+        const msg = `${playersRef.current[cfg.def].name} “Orada Dur!” oynayıp 500 ödedi — ${boardData[cfg.sq].name} korundu!`;
+        addLog(`🛡️ ${msg}`);
+        stageCard(cfg.def, "savunma-orada-dur", "reaction", 5000, msg);
+        triggerBattleBanner(cfg, false, "SAVUNULDU", msg, { playerId: cfg.def, cardId: "savunma-orada-dur" });
         finishInterruptedAkin();
       });
       const oradaSellAct = mpBtn("orada-sell", () => {
         addToBank(-250);
         updatePlayers((ps) => ps.map((p, i) => (i === cfg.def ? { ...p, soldiers: p.soldiers + 250 } : p)));
         updateOwners((own) => ({ ...own, [cfg.sq]: { ...own[cfg.sq], owner: null, taht: false, kale: false } }));
-        addLog(`🏛️ Orada Dur: ${boardData[cfg.sq].name} 250'ye bankaya satıldı!`);
+        const msg = `${playersRef.current[cfg.def].name} “Orada Dur!” oynayıp ${boardData[cfg.sq].name} şehrini bankaya sattı — akın başarısız!`;
+        addLog(`🏛️ ${msg}`);
+        stageCard(cfg.def, "savunma-orada-dur", "reaction", 5000, msg);
+        triggerBattleBanner(cfg, false, "İPTAL EDİLDİ", msg, { playerId: cfg.def, cardId: "savunma-orada-dur" });
         finishInterruptedAkin();
       });
       const canSee = !isMultiplayer ? !aiPlayers[cfg.def] : cfg.def === mpSeat;
@@ -6386,9 +6504,22 @@ export function GameBoard() {
             hid,
             sIdx,
             () => {
-              addLog(`🔥 Spartacus İsyanı! ${playersRef.current[hid].name}, ${boardData[modal.sq].name} ${isAkinVerb ? "akınını" : "fethini"} engelledi!`);
-              if (isAkinVerb) finishInterruptedAkin();
-              else closeAndEnd();
+              const sMsg = `${playersRef.current[hid].name} “Spartacus (İsyanı)” kartını oynadı — ${boardData[modal.sq].name} ${isAkinVerb ? "akını durduruldu" : "fethi engellendi"}!`;
+              addLog(`🔥 ${sMsg}`);
+              stageCard(hid, "yeni-spartacus", "reaction", 5000, sMsg);
+              if (isAkinVerb) {
+                const sqDef = ownersRef.current[modal.sq]?.owner ?? hid;
+                triggerBattleBanner(
+                  { atk: modal.buyer, def: sqDef, sq: modal.sq, compensationInsteadOfCity: 0, winEmptyCity: false },
+                  false,
+                  "ENGELLENDİ",
+                  sMsg,
+                  { playerId: hid, cardId: "yeni-spartacus" },
+                );
+                finishInterruptedAkin();
+              } else {
+                closeAndEnd();
+              }
             },
             () => {
               if (cont) cont();
@@ -9014,10 +9145,14 @@ export function GameBoard() {
           const startedMode: GameMode = msg.mode === "ranked" ? "ranked" : "normal";
           const roster = (msg.roster as GameRosterEntry[]) ?? [];
           const namesMap: Record<number, string> = {};
+          const avatarIdsMap: Record<number, string> = {};
+          const aiProfileIdsMap: Record<number, string> = {};
           const aiMap: Record<number, boolean> = {};
           const activeMap: Record<number, boolean> = {};
           for (const r of roster) {
             namesMap[r.seat] = r.name;
+            if (r.avatarId) avatarIdsMap[r.seat] = r.avatarId;
+            if (r.aiProfileId) aiProfileIdsMap[r.seat] = r.aiProfileId;
             aiMap[r.seat] = r.isAi;
             activeMap[r.seat] = r.active;
           }
@@ -9028,6 +9163,8 @@ export function GameBoard() {
             setMpRole("host");
             newGame({
               names: namesMap,
+              avatarIds: avatarIdsMap,
+              aiProfileIds: aiProfileIdsMap,
               aiMap,
               activeMap,
               initialLog:
@@ -9111,6 +9248,11 @@ export function GameBoard() {
     }
   }
 
+  function handleChangeAvatar(nextAvatarId: string) {
+    setPreferredAvatarId(nextAvatarId);
+    saveAvatarId(nextAvatarId);
+  }
+
   function handleChangeWsUrl(nextUrl: string) {
     setWsUrl(nextUrl);
     saveCustomWsUrl(nextUrl);
@@ -9129,9 +9271,11 @@ export function GameBoard() {
   }
 
   async function handleCreateRoom(opts: CreateRoomOptions) {
-    const { playerName, fillWithAi, mode = "normal", isPublic = true, maxPlayers = 4, title } = opts;
+    const { playerName, fillWithAi, mode = "normal", isPublic = true, maxPlayers = 4, title, avatarId } = opts;
+    const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
     persistPreferredName(playerName);
+    if (avatarId) handleChangeAvatar(avatarId);
     setGameMode(mode);
     try {
       const ws = await ensureWs();
@@ -9139,6 +9283,7 @@ export function GameBoard() {
         JSON.stringify({
           type: "CREATE_ROOM",
           name: playerName,
+          avatarId: chosenAvatar,
           fillWithAi,
           mode,
           isPublic,
@@ -9151,12 +9296,14 @@ export function GameBoard() {
     }
   }
 
-  async function handleJoinRoom(code: string, playerName: string) {
+  async function handleJoinRoom(code: string, playerName: string, avatarId?: string) {
+    const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
     persistPreferredName(playerName);
+    if (avatarId) handleChangeAvatar(avatarId);
     try {
       const ws = await ensureWs();
-      ws.send(JSON.stringify({ type: "JOIN_ROOM", code, name: playerName }));
+      ws.send(JSON.stringify({ type: "JOIN_ROOM", code, name: playerName, avatarId: chosenAvatar }));
     } catch {
       // error already shown
     }
@@ -9173,9 +9320,11 @@ export function GameBoard() {
     }
   }
 
-  async function handleQuickMatch(playerName: string, mode: GameMode, maxPlayers: CapacityOption = 4) {
+  async function handleQuickMatch(playerName: string, mode: GameMode, maxPlayers: CapacityOption = 4, avatarId?: string) {
+    const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
     persistPreferredName(playerName);
+    if (avatarId) handleChangeAvatar(avatarId);
     setGameMode(mode);
     try {
       const ws = await ensureWs();
@@ -9183,6 +9332,7 @@ export function GameBoard() {
         JSON.stringify({
           type: "QUICK_MATCH",
           name: playerName,
+          avatarId: chosenAvatar,
           mode,
           maxPlayers,
           fillWithAi: mode === "normal",
@@ -9242,28 +9392,54 @@ export function GameBoard() {
     setShowHome(true);
   }
 
-  function handleStartAiSolo(playerName: string) {
+  function handleStartAiSolo(playerName: string, selectedAiIds?: string[], avatarId?: string) {
+    const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = true;
     clearMpSession();
     persistPreferredName(playerName);
+    if (avatarId) handleChangeAvatar(avatarId);
     if (roomInfo) handleLeaveRoom();
     setMpRole("solo");
     setMpSeat(3);
     setGameMode("normal");
     setLobbyOpen(false);
     setShowHome(false);
+
     const lowName = playerName.trim().toLowerCase();
+    const randomPicks = pickRandomAiProfiles(4, [chosenAvatar]);
+    const ai0 = (selectedAiIds?.[0] && AI_PROFILE_BY_ID[selectedAiIds[0]]) || randomPicks[0];
+    const ai1 = (selectedAiIds?.[1] && AI_PROFILE_BY_ID[selectedAiIds[1]]) || randomPicks[1];
+    const ai2 = (selectedAiIds?.[2] && AI_PROFILE_BY_ID[selectedAiIds[2]]) || randomPicks[2];
+    const ai4 = randomPicks[3];
+
+    const ensureUniqueAiName = (aiName: string, seatFallback: string) =>
+      aiName.trim().toLowerCase() === lowName ? seatFallback : aiName;
+
     newGame({
       names: {
-        0: lowName === "börü han" ? "Kürşad Kağan" : "Börü Han",
-        1: lowName === "tomris hatun" ? "Umay Hatun" : "Tomris Hatun",
-        2: lowName === "alp er tunga" ? "Oğuz Kağan" : "Alp Er Tunga",
+        0: ensureUniqueAiName(ai0.name, "Kürşad"),
+        1: ensureUniqueAiName(ai1.name, "Tomris Hatun"),
+        2: ensureUniqueAiName(ai2.name, "Alp Er Tunga"),
         3: playerName,
-        4: lowName === "mete han" ? "Atilla Han" : "Mete Han",
+        4: ensureUniqueAiName(ai4.name, "Mete Han"),
+      },
+      avatarIds: {
+        0: ai0.avatarId,
+        1: ai1.avatarId,
+        2: ai2.avatarId,
+        3: chosenAvatar,
+        4: ai4.avatarId,
+      },
+      aiProfileIds: {
+        0: ai0.id,
+        1: ai1.id,
+        2: ai2.id,
+        3: chosenAvatar,
+        4: ai4.id,
       },
       activeMap: { 0: true, 1: true, 2: true, 3: true, 4: false },
       aiMap: { ...DEFAULT_AI_PLAYERS },
-      initialLog: `🤖 Yapay Zeka Seferi: ${playerName} (Sen) vs Yapay Zeka Kağanları!`,
+      initialLog: `🤖 Yapay Zeka Seferi: ${playerName} vs ${ai0.name} (${ai0.badge}), ${ai1.name} (${ai1.badge}), ${ai2.name} (${ai2.badge})!`,
     });
   }
 
@@ -9786,7 +9962,7 @@ export function GameBoard() {
       // 1. Tur Fazları (Modal açık değilken)
       if (!modal) {
         if (!aiPlayers[turn]) return;
-        const prof = getAiProfile(turn);
+        const prof = getAiProfile(players[turn] ?? turn);
 
         if (phase === "roll") {
           if (aiTurnCardsRef.current < prof.maxCardsPerTurn) {
@@ -9857,7 +10033,7 @@ export function GameBoard() {
         }
         for (const rid of modal.eligibleRivals) {
           if (!aiPlayers[rid]) continue;
-          if (getAiProfile(rid).personality !== "defensive" || players[modal.earner].soldiers >= 1500) {
+          if (getAiProfile(players[rid] ?? rid).personality !== "defensive" || players[modal.earner].soldiers >= 1500) {
             resolveKervan(rid);
             return;
           }
@@ -9870,7 +10046,7 @@ export function GameBoard() {
       if (modal.kind === "bayezidReaction") {
         for (const rid of modal.eligibleRivals) {
           if (!aiPlayers[rid]) continue;
-          const prof = getAiProfile(rid);
+          const prof = getAiProfile(players[rid] ?? rid);
           if (prof.personality === "aggressive" && players[rid].soldiers >= 400) {
             triggerBayezid(rid);
             return;
@@ -9895,9 +10071,22 @@ export function GameBoard() {
                 hid,
                 sIdx,
                 () => {
-                  addLog(`🔥 Spartacus İsyanı! ${playersRef.current[hid].name}, ${boardData[modal.sq].name} ${isAkinVerb ? "akınını" : "fethini"} engelledi!`);
-                  if (isAkinVerb) finishInterruptedAkin();
-                  else closeAndEnd();
+                  const sMsg = `${playersRef.current[hid].name} “Spartacus (İsyanı)” kartını oynadı — ${boardData[modal.sq].name} ${isAkinVerb ? "akını durduruldu" : "fethi engellendi"}!`;
+                  addLog(`🔥 ${sMsg}`);
+                  stageCard(hid, "yeni-spartacus", "reaction", 5000, sMsg);
+                  if (isAkinVerb) {
+                    const sqDef = ownersRef.current[modal.sq]?.owner ?? hid;
+                    triggerBattleBanner(
+                      { atk: modal.buyer, def: sqDef, sq: modal.sq, compensationInsteadOfCity: 0, winEmptyCity: false },
+                      false,
+                      "ENGELLENDİ",
+                      sMsg,
+                      { playerId: hid, cardId: "yeni-spartacus" },
+                    );
+                    finishInterruptedAkin();
+                  } else {
+                    closeAndEnd();
+                  }
                 },
                 () => {
                   if (cont) cont();
@@ -10098,7 +10287,7 @@ export function GameBoard() {
           if (!aiPlayers[curRoller]) return;
           const cards = curRoller === atk ? atkDuelCards : defDuelCards;
           if (aiDuelCardsRef.current < 3) {
-            const pickIdx = pickAiDuelCardIndex(curRoller, cards, cfg, rolls, aTot, dTot, won);
+            const pickIdx = pickAiDuelCardIndex(curRoller, cards, cfg, rolls, aTot, dTot, won, players);
             if (pickIdx !== null) {
               aiDuelCardsRef.current += 1;
               playDuelSpecialCard(curRoller, pickIdx);
@@ -10111,7 +10300,7 @@ export function GameBoard() {
 
         // done === true
         if (aiPlayers[atk] && aiDuelCardsRef.current < 4) {
-          const pIdx = pickAiDuelCardIndex(atk, atkDuelCards, cfg, rolls, aTot, dTot, won);
+          const pIdx = pickAiDuelCardIndex(atk, atkDuelCards, cfg, rolls, aTot, dTot, won, players);
           if (pIdx !== null) {
             aiDuelCardsRef.current += 1;
             playDuelSpecialCard(atk, pIdx);
@@ -10119,7 +10308,7 @@ export function GameBoard() {
           }
         }
         if (aiPlayers[def] && aiDuelCardsRef.current < 4) {
-          const pIdx = pickAiDuelCardIndex(def, defDuelCards, cfg, rolls, aTot, dTot, won);
+          const pIdx = pickAiDuelCardIndex(def, defDuelCards, cfg, rolls, aTot, dTot, won, players);
           if (pIdx !== null) {
             aiDuelCardsRef.current += 1;
             playDuelSpecialCard(def, pIdx);
@@ -10128,7 +10317,7 @@ export function GameBoard() {
         }
         for (const b of bystanders) {
           if (!aiPlayers[b.pid]) continue;
-          const prof = getAiProfile(b.pid);
+          const prof = getAiProfile(players[b.pid] ?? b.pid);
           if (prof.personality === "schemer" || holy.includes(sq) || prof.personality === "aggressive") {
             startMudahaleCard(b.pid, b.idx);
             return;
@@ -10171,7 +10360,7 @@ export function GameBoard() {
         }
         case "handLimit": {
           if (!aiPlayers[modal.player]) return;
-          const dropIdx = pickAiDiscardIndex(modal.player, players[modal.player].hand);
+          const dropIdx = pickAiDiscardIndex(modal.player, players[modal.player].hand, players[modal.player]);
           const droppedCid = players[modal.player].hand[dropIdx];
           removeCardFromHand(modal.player, dropIdx);
           if (droppedCid) {
@@ -10186,7 +10375,7 @@ export function GameBoard() {
         }
         case "discardPick": {
           if (!aiPlayers[modal.targetPlayer]) return;
-          const dropIdx = pickAiDiscardIndex(modal.targetPlayer, players[modal.targetPlayer].hand);
+          const dropIdx = pickAiDiscardIndex(modal.targetPlayer, players[modal.targetPlayer].hand, players[modal.targetPlayer]);
           const cid = players[modal.targetPlayer].hand[dropIdx];
           if (cid) {
             removeCardFromHand(modal.targetPlayer, dropIdx);
@@ -10255,7 +10444,7 @@ export function GameBoard() {
         case "taht":
         case "kale": {
           if (!aiPlayers[turn]) return;
-          const pick = pickBestOwnCityToFortify(turn, modal.kind, owners, holy);
+          const pick = pickBestOwnCityToFortify(turn, modal.kind, owners, holy, players);
           if (pick !== null) build(pick, modal.kind);
           else closeAndEnd(`${active.name} ${modal.kind === "taht" ? "Taht" : "Kale"} kurmayı pas geçti.`);
           break;
@@ -10267,7 +10456,7 @@ export function GameBoard() {
           if (emptyPick !== null && shouldAiAcquireCity(turn, emptyPick, CONQUER_COST, players, holy)) {
             teleport(emptyPick);
           } else {
-            const ownPick = pickBestOwnCityToFortify(turn, "taht", owners, holy);
+            const ownPick = pickBestOwnCityToFortify(turn, "taht", owners, holy, players);
             const fallback = boardData.find((s) => s.type === "tapu" && s.id !== active.position)?.id ?? (active.position + 1) % BOARD_SIZE;
             teleport(ownPick !== null && Math.random() < 0.4 ? fallback : (boardData.find((s) => s.type === "taht" && s.id !== active.position)?.id ?? fallback));
           }
@@ -10350,7 +10539,7 @@ export function GameBoard() {
             );
           });
           const uniqueIds = Array.from(new Set(cancelCards));
-          const chosen = pickAiCancelDefenseCard(cfg, uniqueIds, owners, holy);
+          const chosen = pickAiCancelDefenseCard(cfg, uniqueIds, owners, holy, players);
           if (chosen) applyAkinCancel(cfg, chosen);
           else enterDuelEngine(cfg);
           break;
@@ -10370,16 +10559,21 @@ export function GameBoard() {
         case "oradaDurPick": {
           if (!aiPlayers[modal.cfg.def]) return;
           const { cfg } = modal;
+          let msg = "";
           if (players[cfg.def].soldiers >= 700 && holy.includes(cfg.sq)) {
             addToBank(500);
             updatePlayers((ps) => ps.map((p, i) => (i === cfg.def ? { ...p, soldiers: p.soldiers - 500 } : p)));
-            addLog(`🛡️ Orada Dur: ${players[cfg.def].name} 500 ödeyip ${boardData[cfg.sq].name}'i tuttu!`);
+            msg = `${players[cfg.def].name} “Orada Dur!” oynayıp 500 ödedi — ${boardData[cfg.sq].name} korundu!`;
+            addLog(`🛡️ ${msg}`);
           } else {
             addToBank(-250);
             updatePlayers((ps) => ps.map((p, i) => (i === cfg.def ? { ...p, soldiers: p.soldiers + 250 } : p)));
             updateOwners((own) => ({ ...own, [cfg.sq]: { ...own[cfg.sq], owner: null, taht: false, kale: false } }));
-            addLog(`🏛️ Orada Dur: ${boardData[cfg.sq].name} 250'ye bankaya satıldı!`);
+            msg = `${players[cfg.def].name} “Orada Dur!” oynayıp ${boardData[cfg.sq].name} şehrini bankaya sattı — akın başarısız!`;
+            addLog(`🏛️ ${msg}`);
           }
+          stageCard(cfg.def, "savunma-orada-dur", "reaction", 5000, msg);
+          triggerBattleBanner(cfg, false, "SAVUNULDU", msg, { playerId: cfg.def, cardId: "savunma-orada-dur" });
           finishInterruptedAkin();
           break;
         }
@@ -10465,7 +10659,7 @@ export function GameBoard() {
           if (!aiPlayers[modal.duel.cfg.def]) return;
           const defId = modal.duel.cfg.def;
           if (players[defId].hand.length > 0) {
-            const dropIdx = pickAiDiscardIndex(defId, players[defId].hand);
+            const dropIdx = pickAiDiscardIndex(defId, players[defId].hand, players[defId]);
             const dropped = removeCardFromHand(defId, dropIdx);
             if (dropped) {
               sendToGrave(dropped);
@@ -10875,7 +11069,7 @@ export function GameBoard() {
         }
         case "optionalCardOffer": {
           if (!aiPlayers[modal.actor]) return;
-          const prof = getAiProfile(modal.actor);
+          const prof = getAiProfile(players[modal.actor] ?? modal.actor);
           const cid = modal.cardId;
           const shouldUse =
             cid === "bana-mi-aldin" ||
@@ -11234,9 +11428,9 @@ export function GameBoard() {
 
           return (
             <>
-              {/* Mobil Kart Gösterimi (Dikeyde başlık altı, yatayda sağ panelde) */}
+              {/* Mobil Üst Kart Bildirimi (z-[49]: Modal açıkken bile tüm oyuncular görsün!) */}
               <div
-                className="mobile-landscape-card-strip pointer-events-auto flex w-full max-w-[600px] items-center justify-center gap-1.5 px-1 lg:hidden"
+                className="mobile-landscape-card-strip pointer-events-none fixed inset-x-2 top-[max(0.35rem,env(safe-area-inset-top))] z-[49] flex flex-wrap items-center justify-center gap-1.5 lg:hidden"
                 aria-live="polite"
                 aria-label="Son Oynanan Kartlar"
               >
@@ -11244,12 +11438,13 @@ export function GameBoard() {
                   const scCard = cardById(sc.cardId);
                   if (!scCard) return null;
                   const roleMeta = getCardRoleMeta(scCard);
+                  const fullPlayerName = players[sc.playerId]?.name ?? "Kağan";
                   return (
                     <div
                       key={sc.uid}
-                      className={`relative flex min-w-0 flex-1 max-w-[290px] items-center gap-1.5 rounded-lg border bg-black/90 pr-6 pl-1.5 py-1 shadow-lg transition-opacity ${
-                        sc.role === "reaction" ? "border-rose-400/85 ring-1 ring-rose-500/40" : roleMeta.borderClass
-                      } ${phaseType === "lingering" ? "opacity-85" : "opacity-100"}`}
+                      className={`pointer-events-auto relative flex min-w-0 flex-1 max-w-[330px] items-center gap-1.5 rounded-lg border bg-black/95 pr-6 pl-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.92)] backdrop-blur-sm transition-opacity ${
+                        sc.role === "reaction" ? "border-rose-400/90 ring-1 ring-rose-500/45" : roleMeta.borderClass
+                      } ${phaseType === "lingering" ? "opacity-90" : "opacity-100"}`}
                     >
                       <button
                         type="button"
@@ -11259,17 +11454,22 @@ export function GameBoard() {
                       >
                         <CardThumb card={scCard} size="sm" />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1 truncate font-display text-[0.62rem] font-bold text-amber-100">
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: players[sc.playerId]?.color }} />
-                            <span className="truncate">{scCard.name}</span>
+                          <div className="flex items-center gap-1 truncate font-display text-[0.64rem] font-bold text-amber-100">
+                            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: players[sc.playerId]?.color }} />
+                            <span className="truncate">{fullPlayerName} · {scCard.name}</span>
                           </div>
-                          <div className="truncate text-[0.52rem] text-stone-300">
-                            {players[sc.playerId]?.name.split(" ")[0]} ·{" "}
-                            <span className={sc.role === "reaction" ? "text-rose-300 font-semibold" : "text-amber-300"}>
-                              {sc.role === "reaction" ? "Savunma/Tepki" : roleMeta.shortLabel}
-                            </span>{" "}
-                            · Dokun Oku
-                          </div>
+                          {sc.note ? (
+                            <div className="line-clamp-2 text-[0.54rem] leading-tight text-amber-200/95">
+                              {sc.note}
+                            </div>
+                          ) : (
+                            <div className="truncate text-[0.52rem] text-stone-300">
+                              <span className={sc.role === "reaction" ? "text-rose-300 font-semibold" : "text-amber-300"}>
+                                {sc.role === "reaction" ? "Savunma/Tepki Kartı" : roleMeta.shortLabel}
+                              </span>{" "}
+                              · Dokun Oku
+                            </div>
+                          )}
                         </div>
                       </button>
                       <button
@@ -11286,9 +11486,9 @@ export function GameBoard() {
                 })}
               </div>
 
-              {/* Masaüstü Sol Üst Boş Köşe (Savaş / zar alanının dışında kalır) */}
+              {/* Masaüstü Sol Üst Boş Köşe (z-[49]: Modal açıkken de net görünür) */}
               <aside
-                className="pointer-events-auto hidden lg:flex absolute left-2 top-2 z-40 max-w-[260px] flex-col items-start gap-1.5"
+                className="pointer-events-auto hidden lg:flex absolute left-2 top-2 z-[49] max-w-[285px] flex-col items-start gap-1.5"
                 aria-live="polite"
                 aria-label="Son Oynanan Kartlar"
               >
@@ -11297,12 +11497,13 @@ export function GameBoard() {
                   if (!scCard) return null;
                   const roleMeta = getCardRoleMeta(scCard);
                   const isStage = phaseType === "stage";
+                  const fullPlayerName = players[sc.playerId]?.name ?? "Kağan";
                   return (
                     <div
                       key={sc.uid}
-                      className={`group relative rounded-lg border bg-black/90 shadow-[0_10px_26px_rgba(0,0,0,0.88)] backdrop-blur-sm transition-all ${
-                        sc.role === "reaction" ? "border-rose-400/80" : "border-amber-500/45"
-                      } ${isStage ? "p-2 opacity-100" : "px-2.5 py-1.5 opacity-90"}`}
+                      className={`group relative rounded-lg border bg-black/95 shadow-[0_10px_28px_rgba(0,0,0,0.92)] backdrop-blur-sm transition-all ${
+                        sc.role === "reaction" ? "border-rose-400/85 ring-1 ring-rose-500/35" : "border-amber-500/50"
+                      } ${isStage ? "p-2 opacity-100" : "px-2.5 py-1.5 opacity-92"}`}
                     >
                       <button
                         type="button"
@@ -11326,9 +11527,14 @@ export function GameBoard() {
                             card={scCard}
                             variant="dock"
                             glow={sc.role === "reaction" ? "crimson" : "gold"}
-                            ownerLabel={`${players[sc.playerId]?.name.split(" ")[0] ?? ""}${sc.role === "reaction" ? " · Savunma/Tepki" : " · Oynadı"}`}
+                            ownerLabel={`${fullPlayerName}${sc.role === "reaction" ? " · Savunma/Tepki" : " · Oynadı"}`}
                             ownerColor={players[sc.playerId]?.color}
                           />
+                          {sc.note && (
+                            <div className="mt-1 max-w-[240px] rounded border border-amber-500/30 bg-amber-950/55 px-1.5 py-0.5 text-[0.62rem] font-semibold leading-snug text-amber-100">
+                              {sc.note}
+                            </div>
+                          )}
                         </button>
                       ) : (
                         <button
@@ -11339,17 +11545,22 @@ export function GameBoard() {
                         >
                           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: players[sc.playerId]?.color }} />
                           <div className="min-w-0">
-                            <div className="max-w-[170px] truncate font-display text-xs font-bold text-amber-100">
+                            <div className="max-w-[205px] truncate font-display text-xs font-bold text-amber-100">
                               {scCard.name}
                             </div>
-                            <div className="flex items-center gap-1 text-[0.58rem] text-stone-300">
-                              <span>{players[sc.playerId]?.name.split(" ")[0]}</span>
+                            <div className="flex flex-wrap items-center gap-1 text-[0.58rem] text-stone-300">
+                              <span className="font-bold text-amber-200">{fullPlayerName}</span>
                               <span>·</span>
                               <span className={`rounded border px-1 py-0.2 text-[0.52rem] ${roleMeta.badgeClass}`}>
-                                {sc.role === "reaction" ? "SAVUNMA" : roleMeta.shortLabel}
+                                {sc.role === "reaction" ? "SAVUNMA/TEPKİ" : roleMeta.shortLabel}
                               </span>
                               <span className="text-amber-300 underline">Oku</span>
                             </div>
+                            {sc.note && (
+                              <div className="mt-0.5 max-w-[220px] text-[0.56rem] leading-tight text-amber-200/90">
+                                {sc.note}
+                              </div>
+                            )}
                           </div>
                         </button>
                       )}
@@ -11628,11 +11839,26 @@ export function GameBoard() {
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-display text-[0.6rem] sm:text-[0.68rem] font-bold tracking-widest uppercase ${
+                      battleBanner.blockerCardId === "bana-mi-aldin"
+                        ? "border-purple-400/80 bg-purple-950/85 text-purple-200"
+                        : battleBanner.won
+                          ? "border-emerald-400/80 bg-emerald-950/85 text-emerald-200"
+                          : "border-rose-400/85 bg-rose-950/85 text-rose-200"
+                    }`}
+                  >
+                    {battleBanner.blockerCardId === "bana-mi-aldin"
+                      ? "🎭 TAHT GASPI"
+                      : battleBanner.won
+                        ? "✓ AKIN BAŞARILI"
+                        : "✕ AKIN BAŞARISIZ"}
+                  </span>
                   <div className="flex w-full items-center justify-center gap-3 sm:gap-5">
                     <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 transition-opacity ${battleBanner.won ? "opacity-100" : "opacity-65"}`}>
                       <div className="relative">
-                        <PlayerAvatar player={{ id: battleBanner.atkId, name: battleBanner.atkName, color: battleBanner.atkColor }} size="lg" />
-                        {battleBanner.won && (
+                        <PlayerAvatar player={{ id: battleBanner.atkId, name: battleBanner.atkName, color: battleBanner.atkColor, avatarId: battleBanner.atkAvatarId }} size="lg" />
+                        {battleBanner.won && !battleBanner.blockerCardId && (
                           <Crown className="absolute -right-1.5 -top-1.5 h-4 w-4 fill-gold text-gold drop-shadow" />
                         )}
                       </div>
@@ -11653,7 +11879,7 @@ export function GameBoard() {
 
                     <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 transition-opacity ${!battleBanner.won ? "opacity-100" : "opacity-65"}`}>
                       <div className="relative">
-                        <PlayerAvatar player={{ id: battleBanner.defId, name: battleBanner.defName, color: battleBanner.defColor }} size="lg" />
+                        <PlayerAvatar player={{ id: battleBanner.defId, name: battleBanner.defName, color: battleBanner.defColor, avatarId: battleBanner.defAvatarId }} size="lg" />
                         {!battleBanner.won && (
                           <Shield className="absolute -right-1.5 -top-1.5 h-4 w-4 fill-sky-400 text-sky-100 drop-shadow" />
                         )}
@@ -11666,6 +11892,24 @@ export function GameBoard() {
                       </span>
                     </div>
                   </div>
+                  {battleBanner.blockerCardId && cardById(battleBanner.blockerCardId) && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewCardId(battleBanner.blockerCardId!)}
+                      className="flex w-full items-center gap-2 rounded-lg border border-rose-400/55 bg-black/75 px-2.5 py-1.5 text-left transition hover:border-amber-400"
+                      title="Kartı büyütmek için dokun"
+                    >
+                      <CardThumb card={cardById(battleBanner.blockerCardId)!} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[0.6rem] font-bold tracking-wider text-rose-300 uppercase">
+                          {battleBanner.blockerName} bu kartı oynadı
+                        </div>
+                        <div className="truncate font-display text-xs font-bold text-amber-100">
+                          {battleBanner.blockerCardName}
+                        </div>
+                      </div>
+                    </button>
+                  )}
                   <div className="border-t border-amber-500/25 pt-1.5 w-full">
                     <div className="font-display text-sm sm:text-base font-bold tracking-wider text-gold drop-shadow">
                       {battleBanner.headline}
@@ -11853,6 +12097,8 @@ export function GameBoard() {
       {showHome && (
         <HomeScreen
           initialName={myPreferredName}
+          selectedAvatarId={preferredAvatarId}
+          onChangeAvatar={handleChangeAvatar}
           wsUrl={wsUrl}
           onChangeWsUrl={handleChangeWsUrl}
           connected={mpConnected}
@@ -11877,6 +12123,8 @@ export function GameBoard() {
       {lobbyOpen && (
         <LobbyModal
           initialName={myPreferredName}
+          selectedAvatarId={preferredAvatarId}
+          onChangeAvatar={handleChangeAvatar}
           initialMode={isMultiplayer ? "multi" : "ai"}
           wsUrl={wsUrl}
           onChangeWsUrl={handleChangeWsUrl}

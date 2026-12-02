@@ -159,6 +159,8 @@ export interface Player {
   id: number;
   name: string;
   color: string;
+  avatarId?: string;
+  aiProfileId?: string;
   soldiers: number;
   hand: string[]; // elindeki kart id'leri (cardsData.ts)
   position: number;
@@ -206,11 +208,11 @@ const emptyPlayerExtras = {
 };
 
 export const initialPlayers: Player[] = [
-  { id: 0, name: "Börü Han", color: "var(--pawn-1)", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
-  { id: 1, name: "Tomris Hatun", color: "var(--pawn-2)", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
-  { id: 2, name: "Alp Er Tunga", color: "var(--pawn-3)", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
-  { id: 3, name: "Bilge Kağan", color: "var(--pawn-4)", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
-  { id: 4, name: "Mete Han", color: "var(--pawn-5)", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
+  { id: 0, name: "Börü Han", color: "var(--pawn-1)", avatarId: "boru-han", aiProfileId: "boru-han", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
+  { id: 1, name: "Tomris Hatun", color: "var(--pawn-2)", avatarId: "tomris-hatun", aiProfileId: "tomris-hatun", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
+  { id: 2, name: "Alp Er Tunga", color: "var(--pawn-3)", avatarId: "alp-er-tunga", aiProfileId: "alp-er-tunga", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
+  { id: 3, name: "Bilge Kağan", color: "var(--pawn-4)", avatarId: "bilge-kagan", aiProfileId: "bilge-kagan", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
+  { id: 4, name: "Mete Han", color: "var(--pawn-5)", avatarId: "mete-han", aiProfileId: "mete-han", soldiers: 2500, hand: [], position: 0, ...emptyPlayerExtras },
 ];
 
 export const freshPlayers = (): Player[] =>

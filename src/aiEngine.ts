@@ -8,13 +8,27 @@ import {
   type DuelConfig,
 } from "./gameTypes";
 
+export type AiDoctrine =
+  | "ultra_aggressive"
+  | "machiavellian"
+  | "staller"
+  | "bankruptor"
+  | "clueless"
+  | "otk_hoarder"
+  | "master_strategist"
+  | "fortress_master";
+
 export type AiPersonality = "aggressive" | "defensive" | "schemer";
 
 export interface AiProfile {
-  id: number;
+  id: string;
+  avatarId: string;
+  name: string;
+  doctrine: AiDoctrine;
   personality: AiPersonality;
   title: string;
   badge: string;
+  description: string;
   reserveMin: number;
   holyBuyReserve: number;
   fortifyReserve: number;
@@ -23,79 +37,188 @@ export interface AiProfile {
   prefersCards: boolean;
 }
 
+export const DOCTRINE_LABELS: Record<AiDoctrine, { label: string; colorClass: string }> = {
+  ultra_aggressive: { label: "Çok Saldırgan", colorClass: "border-rose-500/60 bg-rose-950/60 text-rose-200" },
+  machiavellian: { label: "Makyevelist", colorClass: "border-purple-500/60 bg-purple-950/60 text-purple-200" },
+  staller: { label: "Oyun Uzatıcı", colorClass: "border-amber-500/60 bg-amber-950/60 text-amber-200" },
+  bankruptor: { label: "İflas Avcısı", colorClass: "border-orange-500/60 bg-orange-950/60 text-orange-200" },
+  clueless: { label: "Acemi", colorClass: "border-stone-500/60 bg-stone-900/80 text-stone-300" },
+  otk_hoarder: { label: "Tekde Bitirici", colorClass: "border-red-500/60 bg-red-950/60 text-red-200" },
+  master_strategist: { label: "Üstün Stratejist", colorClass: "border-cyan-500/60 bg-cyan-950/60 text-cyan-200" },
+  fortress_master: { label: "Savunma Hakimi", colorClass: "border-emerald-500/60 bg-emerald-950/60 text-emerald-200" },
+};
+
 export const DEFAULT_AI_PLAYERS: Record<number, boolean> = {
-  0: true, // Börü Han
-  1: true, // Tomris Hatun
-  2: true, // Alp Er Tunga
-  3: false, // Bilge Kağan (İnsan Oyuncu)
-  4: true, // Mete Han (5. Koltuk)
+  0: true,
+  1: true,
+  2: true,
+  3: false,
+  4: true,
 };
 
-export const AI_PROFILES: Record<number, AiProfile> = {
-  0: {
-    id: 0,
-    personality: "aggressive",
-    title: "Kurt Akıncısı",
-    badge: "Saldırgan",
-    reserveMin: 180,
-    holyBuyReserve: 50,
-    fortifyReserve: 550,
-    drawCardReserve: 550,
-    maxCardsPerTurn: 3,
-    prefersCards: false,
-  },
-  1: {
-    id: 1,
-    personality: "defensive",
-    title: "Bozkır Kraliçesi",
-    badge: "Savunmacı",
-    reserveMin: 600,
-    holyBuyReserve: 200,
-    fortifyReserve: 350,
-    drawCardReserve: 450,
-    maxCardsPerTurn: 2,
-    prefersCards: true,
-  },
-  2: {
-    id: 2,
-    personality: "schemer",
-    title: "Turan Kurnazı",
-    badge: "Entrikacı",
-    reserveMin: 350,
-    holyBuyReserve: 120,
-    fortifyReserve: 480,
-    drawCardReserve: 320,
-    maxCardsPerTurn: 4,
-    prefersCards: true,
-  },
-  3: {
-    id: 3,
-    personality: "aggressive",
-    title: "Kağan YZ",
-    badge: "Dengeli",
-    reserveMin: 400,
-    holyBuyReserve: 120,
-    fortifyReserve: 450,
-    drawCardReserve: 420,
-    maxCardsPerTurn: 3,
-    prefersCards: true,
-  },
-  4: {
-    id: 4,
-    personality: "schemer",
-    title: "Hun İmparatoru",
-    badge: "Yayılmacı",
-    reserveMin: 300,
-    holyBuyReserve: 100,
-    fortifyReserve: 420,
-    drawCardReserve: 380,
-    maxCardsPerTurn: 3,
-    prefersCards: true,
-  },
-};
+function makeProfile(
+  id: string,
+  name: string,
+  doctrine: AiDoctrine,
+  title: string,
+  badge: string,
+  description: string,
+  overrides?: Partial<AiProfile>,
+): AiProfile {
+  const defaults: Record<AiDoctrine, Omit<AiProfile, "id" | "avatarId" | "name" | "doctrine" | "title" | "badge" | "description">> = {
+    ultra_aggressive: {
+      personality: "aggressive",
+      reserveMin: 140,
+      holyBuyReserve: 40,
+      fortifyReserve: 620,
+      drawCardReserve: 520,
+      maxCardsPerTurn: 4,
+      prefersCards: false,
+    },
+    machiavellian: {
+      personality: "schemer",
+      reserveMin: 340,
+      holyBuyReserve: 110,
+      fortifyReserve: 500,
+      drawCardReserve: 300,
+      maxCardsPerTurn: 5,
+      prefersCards: true,
+    },
+    staller: {
+      personality: "defensive",
+      reserveMin: 460,
+      holyBuyReserve: 140,
+      fortifyReserve: 360,
+      drawCardReserve: 340,
+      maxCardsPerTurn: 4,
+      prefersCards: true,
+    },
+    bankruptor: {
+      personality: "aggressive",
+      reserveMin: 260,
+      holyBuyReserve: 120,
+      fortifyReserve: 520,
+      drawCardReserve: 360,
+      maxCardsPerTurn: 4,
+      prefersCards: true,
+    },
+    clueless: {
+      personality: "aggressive",
+      reserveMin: 90,
+      holyBuyReserve: 90,
+      fortifyReserve: 250,
+      drawCardReserve: 700,
+      maxCardsPerTurn: 1,
+      prefersCards: false,
+    },
+    otk_hoarder: {
+      personality: "schemer",
+      reserveMin: 420,
+      holyBuyReserve: 150,
+      fortifyReserve: 550,
+      drawCardReserve: 240,
+      maxCardsPerTurn: 5,
+      prefersCards: true,
+    },
+    master_strategist: {
+      personality: "schemer",
+      reserveMin: 380,
+      holyBuyReserve: 80,
+      fortifyReserve: 390,
+      drawCardReserve: 310,
+      maxCardsPerTurn: 4,
+      prefersCards: true,
+    },
+    fortress_master: {
+      personality: "defensive",
+      reserveMin: 640,
+      holyBuyReserve: 180,
+      fortifyReserve: 280,
+      drawCardReserve: 420,
+      maxCardsPerTurn: 3,
+      prefersCards: true,
+    },
+  };
 
-export function getAiProfile(id: number): AiProfile {
-  return AI_PROFILES[id] ?? AI_PROFILES[0];
+  return {
+    id,
+    avatarId: id,
+    name,
+    doctrine,
+    title,
+    badge,
+    description,
+    ...defaults[doctrine],
+    ...overrides,
+  };
+}
+
+/**
+ * En az 30 (36 adet) özgün Türk savaşçı/lider Yapay Zeka profili.
+ */
+export const AI_ROSTER: AiProfile[] = [
+  makeProfile("boru-han", "Börü Han", "ultra_aggressive", "Kurt Akıncısı", "Çok Saldırgan", "Nefessiz akın yapar, düşük askerle bile şehirlere saldırır."),
+  makeProfile("tomris-hatun", "Tomris Hatun", "fortress_master", "Bozkır Kraliçesi", "Savunma Hakimi", "Kale, Taht ve savunma tuzaklarıyla geçit vermez duvar kurar."),
+  makeProfile("alp-er-tunga", "Alp Er Tunga", "machiavellian", "Turan Kurnazı", "Makyevelist", "Kumpas, suikast, ihanet ve sahte fermanla rakipleri birbirine düşürür."),
+  makeProfile("bilge-kagan", "Bilge Kağan", "master_strategist", "Orhun Bilgesi", "Üstün Stratejist", "Kutsal şehir ekonomisi ve olasılık hesabıyla hatasız zafere yürür."),
+  makeProfile("mete-han", "Mete Han", "otk_hoarder", "Tümenbaşı", "Tekde Bitirici", "Elinde akın ve zar kartlarını biriktirip tek turda art arda saldırır."),
+  makeProfile("kursad", "Kürşad", "ultra_aggressive", "40 Çeri'nin Başbuğu", "Çok Saldırgan", "Kale dinlemeden her akın fırsatında en güçlü şehre yürür."),
+  makeProfile("atilla-han", "Atilla Han", "ultra_aggressive", "Tanrının Kırbacı", "Çok Saldırgan", "Kasasını düşünmeden sürekli akın ve yıkım kartlarıyla baskı kurar."),
+  makeProfile("timur-han", "Emir Timur", "ultra_aggressive", "Sahibkıran", "Çok Saldırgan", "Büyük ordularla rakiplerin kutsal şehirlerini ardı ardına ezer."),
+  makeProfile("sultan-alparslan", "Sultan Alparslan", "ultra_aggressive", "Malazgirt Fatihi", "Çok Saldırgan", "Akın ve pusu kartlarını çekinmeden açarak bozkırı fetheder."),
+  makeProfile("oruc-reis", "Oruç Reis", "ultra_aggressive", "Kızıl Sakal", "Çok Saldırgan", "Ganimet ve yüksek zar kartlarıyla riskli düellolara atılır."),
+  makeProfile("deli-dumrul", "Deli Dumrul", "ultra_aggressive", "Köprü Beyi", "Gözü Kara", "Kim olduğuna bakmadan önündeki her hedefe kafa atar."),
+  makeProfile("balamir-han", "Balamir Han", "bankruptor", "Kavim Sürücüsü", "İflas Avcısı", "Seçtiği bir rakibi sıfırlayana kadar tüm vergi ve baskınları ona yükler."),
+  makeProfile("vezir-tonyukuk", "Vezir Tonyukuk", "machiavellian", "Bilge Siyasetçi", "Makyevelist", "Tepki zinciri, ayna ve kumpas kartlarını ölümcül anda kullanır."),
+  makeProfile("nizamulmulk", "Nizamülmülk", "machiavellian", "Siyasetname", "Makyevelist", "İhanet, sabotaj ve lider devirme kartlarıyla masayı yönetir."),
+  makeProfile("fatih-sultan-mehmed", "Fatih Sultan Mehmed", "machiavellian", "Ebül Feth", "Makyevelist", "Şahi Topu ve stratejik kumpaslarla kale savunmalarını parçalar."),
+  makeProfile("yildirim-bayezid", "Yıldırım Bayezid", "machiavellian", "Yıldırım", "Makyevelist", "Hızlı akın manevraları ve ani kart oyunlarıyla rakipleri şaşırtır."),
+  makeProfile("piri-reis", "Piri Reis", "staller", "Bahrî Stratejist", "Oyun Uzatıcı", "Lider 3 kutsal şehre yaklaştığında oyunu kilitleyip süreyi uzatır."),
+  makeProfile("tugrul-bey", "Tuğrul Bey", "staller", "Selçuklu Sultanı", "Oyun Uzatıcı", "Veba, kıtlık ve savunma kartlarıyla kimsenin erken bitirmesine izin vermez."),
+  makeProfile("teoman-han", "Teoman Han", "staller", "İlk Hun Tanhusu", "Oyun Uzatıcı", "Sürekli şehir koruma ve iptal kartlarıyla masadaki dengeyi uzatır."),
+  makeProfile("enver-pasa", "Enver Paşa", "staller", "Türkistan Serdarı", "Oyun Uzatıcı", "Öne çıkan rakiplerin şehirlerini iade edip bozarak zaferi geciktirir."),
+  makeProfile("yavuz-sultan-selim", "Yavuz Sultan Selim", "bankruptor", "Hazine Hakimi", "İflas Avcısı", "Zayıf veya hedef seçtiği tek bir kağanı iflasa sürüklemeye odaklanır."),
+  makeProfile("hukumdar-su", "Hükümdar Şu", "bankruptor", "Saka Hükümdarı", "İflas Avcısı", "Harç, fidye ve kan senetleriyle hedefindeki oyuncunun kasasını kurutur."),
+  makeProfile("gun-han", "Gün Han", "bankruptor", "Oğuz Töre Beyi", "İflas Avcısı", "Gözüne kestirdiği rakibin askerlerini ve şehirlerini sistematik eritir."),
+  makeProfile("caka-bey", "Çaka Bey", "clueless", "Toy Kaptan", "Acemi", "Oyunu yeni öğreniyor; rastgele şehirler alır ve bazen güçlü kartları kaçırır."),
+  makeProfile("tarkan", "Tarkan", "clueless", "Acemi Akıncı", "Acemi", "Düşünmeden kale basar, avantajlı akınlardan bazen çekinir."),
+  makeProfile("salur-kazan", "Salur Kazan", "clueless", "Toy Bey", "Acemi", "Kartonların zamanlamasını karıştırır, karambole hamle yapar."),
+  makeProfile("bumin-kagan", "Bumin Kağan", "clueless", "Çaylak Kurucu", "Acemi", "Kutsal şehirleri bazen gözden kaçırıp normal karelere harcar."),
+  makeProfile("kanuni-sultan-suleyman", "Kanuni S. Süleyman", "otk_hoarder", "Cihan Hükümdarı", "Tekde Bitirici", "Elinde akın kartlarını biriktirip altın vuruş turunu bekler."),
+  makeProfile("alpamis", "Alpâmış Han", "otk_hoarder", "Kongırat Alpı", "Tekde Bitirici", "Başta sessizce asker ve kart yığar, son vuruşta ardı ardına saldırır."),
+  makeProfile("bamsi-beyrek", "Bamsı Beyrek", "otk_hoarder", "Boz Ayıgırlı", "Tekde Bitirici", "Elini akın kartlarıyla doldurup rakip savunmasızken tek seferde bitirir."),
+  makeProfile("sultan-baybars", "Sultan Baybars", "master_strategist", "Ayn Calut Galibi", "Üstün Stratejist", "Düello olasılıklarını tartarak en kârlı kutsal şehir hamlesini seçer."),
+  makeProfile("barbaros-hayreddin", "Barbaros Hayreddin", "master_strategist", "Kaptan-ı Derya", "Üstün Stratejist", "Ekonomi, kart çekişi ve akın zamanlamasını ustaca dengeler."),
+  makeProfile("kilic-arslan", "II. Kılıç Arslan", "master_strategist", "Miryokefalon Beyi", "Üstün Stratejist", "Tuzak ve zar avantajlarını hesaplayıp zayıf kaleleri avlar."),
+  makeProfile("osman-gazi", "Osman Gazi", "fortress_master", "Kayı Boyu Beyi", "Savunma Hakimi", "Her şehrine kale ve taht kurarak güvenli imparatorluk büyütür."),
+  makeProfile("mimar-sinan", "Mimar Sinan", "fortress_master", "Başmimar", "Savunma Hakimi", "Tüm şehirlerini kalelerle donatıp rakiplere kira tuzağı kurar."),
+  makeProfile("seyit-onbasi", "Seyit Onbaşı", "fortress_master", "Boğaz Muhafızı", "Savunma Hakimi", "Son kalesine kadar asla pes etmez, ağır savunma kartları saklar."),
+];
+
+export const AI_PROFILE_BY_ID: Record<string, AiProfile> = Object.fromEntries(AI_ROSTER.map((p) => [p.id, p]));
+
+export const SEAT_DEFAULT_PROFILE_IDS = ["boru-han", "tomris-hatun", "alp-er-tunga", "bilge-kagan", "mete-han"];
+
+export function pickRandomAiProfiles(count: number, excludeIds: string[] = []): AiProfile[] {
+  const excluded = new Set(excludeIds);
+  const pool = AI_ROSTER.filter((p) => !excluded.has(p.id));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
+
+export function getAiProfile(actor: number | Pick<Player, "id" | "aiProfileId">): AiProfile {
+  if (typeof actor === "number") {
+    const defaultId = SEAT_DEFAULT_PROFILE_IDS[actor] ?? AI_ROSTER[actor % AI_ROSTER.length].id;
+    return AI_PROFILE_BY_ID[defaultId] ?? AI_ROSTER[0];
+  }
+  if (actor.aiProfileId && AI_PROFILE_BY_ID[actor.aiProfileId]) {
+    return AI_PROFILE_BY_ID[actor.aiProfileId];
+  }
+  const defaultId = SEAT_DEFAULT_PROFILE_IDS[actor.id] ?? AI_ROSTER[actor.id % AI_ROSTER.length].id;
+  return AI_PROFILE_BY_ID[defaultId] ?? AI_ROSTER[0];
 }
 
 export function playerThreatScore(pid: number, players: Player[], owners: Record<number, CityState>, holy: number[]): number {
@@ -115,11 +238,38 @@ export function pickLeadingRival(
   return rivals[0]?.id ?? ((actorId + 1) % players.length);
 }
 
+/** İflas Avcısı için tek bir kurban belirler (en kırılgan / en az askeri kalan aktif rakip). */
+function pickBankruptVictim(actorId: number, players: Player[], owners: Record<number, CityState>): number | null {
+  const candidates = players.filter((p) => p.id !== actorId && p.soldiers > 0);
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    const netA = a.soldiers + getOwnedCities(a.id, owners).length * 260;
+    const netB = b.soldiers + getOwnedCities(b.id, owners).length * 260;
+    return netA - netB;
+  });
+  return candidates[0].id;
+}
+
+function isOtkReady(pl: Player, prof: AiProfile, players: Player[], owners: Record<number, CityState>, holy: number[]): boolean {
+  if (prof.doctrine !== "otk_hoarder") return true;
+  const akinCount = pl.hand.filter((cid) => {
+    const c = cardById(cid);
+    return Boolean(c && isAkinStartCard(c));
+  }).length;
+  const myHoly = holy.filter((id) => owners[id]?.owner === pl.id).length;
+  const leaderHoly = Math.max(...players.filter((p) => p.id !== pl.id).map((p) => holy.filter((id) => owners[id]?.owner === p.id).length), 0);
+  return akinCount >= 2 || (akinCount >= 1 && pl.soldiers >= 1350 && pl.hand.length >= 4) || myHoly >= 3 || leaderHoly >= 3;
+}
+
 export function scoreCityToAcquire(sq: number, holy: number[], pos: number, profile: AiProfile): number {
-  let score = holy.includes(sq) ? 100 : 30;
+  if (profile.doctrine === "clueless") {
+    return (holy.includes(sq) ? 20 : 40) + Math.floor(Math.random() * 60);
+  }
+  let score = holy.includes(sq) ? 105 : 28;
   const dist = squareDistance(pos, sq);
   score += Math.max(0, 12 - dist);
-  if (profile.personality === "defensive" && holy.includes(sq)) score += 30;
+  if (profile.doctrine === "fortress_master" || profile.doctrine === "staller") score += holy.includes(sq) ? 35 : 5;
+  if (profile.doctrine === "master_strategist") score += holy.includes(sq) ? 45 : 0;
   return score;
 }
 
@@ -131,8 +281,11 @@ export function shouldAiAcquireCity(
   holy: number[],
 ): boolean {
   const pl = players[actorId];
-  const prof = getAiProfile(actorId);
+  const prof = getAiProfile(pl ?? actorId);
   if (!pl || pl.soldiers < cost) return false;
+  if (prof.doctrine === "clueless") {
+    return pl.soldiers - cost >= prof.reserveMin && Math.random() > 0.25;
+  }
   const minAfter = holy.includes(sq) ? prof.holyBuyReserve : prof.reserveMin;
   return pl.soldiers - cost >= minAfter;
 }
@@ -144,8 +297,9 @@ export function pickBestEmptyCity(
   holy: number[],
 ): number | null {
   if (candidates.length === 0) return null;
-  const prof = getAiProfile(actorId);
-  const pos = players[actorId].position;
+  const pl = players[actorId];
+  const prof = getAiProfile(pl ?? actorId);
+  const pos = pl.position;
   return [...candidates].sort((a, b) => scoreCityToAcquire(b, holy, pos, prof) - scoreCityToAcquire(a, holy, pos, prof))[0];
 }
 
@@ -154,12 +308,17 @@ export function pickBestOwnCityToFortify(
   kind: "taht" | "kale",
   owners: Record<number, CityState>,
   holy: number[],
+  players?: Player[],
 ): number | null {
   const list = getOwnCitiesWithout(actorId, kind, owners);
   if (list.length === 0) return null;
+  const prof = getAiProfile(players?.[actorId] ?? actorId);
+  if (prof.doctrine === "clueless") {
+    return list[Math.floor(Math.random() * list.length)];
+  }
   return [...list].sort((a, b) => {
-    const scoreA = (holy.includes(a) ? 50 : 0) + (owners[a].taht ? 15 : 0) + (owners[a].kale ? 10 : 0);
-    const scoreB = (holy.includes(b) ? 50 : 0) + (owners[b].taht ? 15 : 0) + (owners[b].kale ? 10 : 0);
+    const scoreA = (holy.includes(a) ? 60 : 0) + (owners[a].taht ? 18 : 0) + (owners[a].kale ? 12 : 0);
+    const scoreB = (holy.includes(b) ? 60 : 0) + (owners[b].taht ? 18 : 0) + (owners[b].kale ? 12 : 0);
     return scoreB - scoreA;
   })[0];
 }
@@ -171,28 +330,41 @@ export function pickBestAttackTarget(
   players: Player[],
   holy: number[],
 ): number {
-  const prof = getAiProfile(actorId);
+  const prof = getAiProfile(players[actorId] ?? actorId);
+  if (prof.doctrine === "clueless") {
+    return targets[Math.floor(Math.random() * targets.length)];
+  }
   const leader = pickLeadingRival(actorId, players, owners, holy);
+  const bankruptVictim = prof.doctrine === "bankruptor" ? pickBankruptVictim(actorId, players, owners) : null;
 
   const scoreTarget = (sq: number) => {
     const st = owners[sq];
     const owner = st.owner;
     const isHoly = holy.includes(sq);
-    let s = isHoly ? 120 : 35;
+    let s = isHoly ? 125 : 32;
 
-    if (st.taht) s += prof.personality === "schemer" ? 55 : 25;
-    if (st.kale) s -= prof.personality === "defensive" ? 75 : 30;
-    if (owner !== null && owner === leader) s += prof.personality === "schemer" ? 70 : 40;
-    if (owner !== null && players[owner]?.fermanToken) s += 45;
+    if (st.taht) s += prof.doctrine === "machiavellian" ? 65 : 25;
+    if (st.kale) {
+      if (prof.doctrine === "master_strategist" || prof.doctrine === "fortress_master") s -= 85;
+      else if (prof.doctrine === "ultra_aggressive") s -= 10;
+      else s -= 35;
+    }
+    if (owner !== null && owner === leader) {
+      s += prof.doctrine === "staller" ? 130 : prof.doctrine === "machiavellian" ? 75 : 42;
+    }
+    if (bankruptVictim !== null && owner === bankruptVictim) {
+      s += 150;
+    }
+    if (owner !== null && players[owner]?.fermanToken) s += 55;
 
     const myPact = players[actorId].pacts.some((p) => p.withPlayer === owner);
-    if (myPact) s -= 90;
+    if (myPact) s -= 95;
 
-    if (prof.personality === "aggressive" && owner !== null) {
-      s += Math.max(0, 2000 - players[owner].soldiers) * 0.02;
+    if (prof.doctrine === "ultra_aggressive" && owner !== null) {
+      s += Math.max(0, 2200 - players[owner].soldiers) * 0.03;
     }
-    if (prof.personality === "defensive" && !st.kale && !st.taht) {
-      s += 45;
+    if ((prof.doctrine === "fortress_master" || prof.doctrine === "master_strategist") && !st.kale && !st.taht) {
+      s += 55;
     }
     return s;
   };
@@ -209,33 +381,47 @@ export function shouldAiAttackBoardSquare(
   const targets = getRivalCities(actorId, owners);
   if (targets.length === 0) return false;
   const pl = players[actorId];
-  const prof = getAiProfile(actorId);
+  const prof = getAiProfile(pl ?? actorId);
 
-  if (pl.soldiers < 220) return false;
-  if (prof.personality === "aggressive") return true;
-  if (prof.personality === "schemer") {
-    return pl.soldiers >= 350 || targets.some((sq) => holy.includes(sq));
+  if (pl.soldiers < 180) return false;
+  if (prof.doctrine === "clueless") return Math.random() < 0.5;
+  if (prof.doctrine === "ultra_aggressive" || prof.doctrine === "bankruptor") return true;
+  if (prof.doctrine === "machiavellian") return pl.soldiers >= 320 || targets.some((sq) => holy.includes(sq));
+  if (prof.doctrine === "staller") {
+    const leader = pickLeadingRival(actorId, players, owners, holy);
+    const leaderHoly = holy.filter((id) => owners[id]?.owner === leader).length;
+    return leaderHoly >= 2 || pl.soldiers >= 650;
   }
-  // Defensive Tomris attacks if strong or sees undefended Holy city
-  const hasGoodTarget = targets.some((sq) => !owners[sq].kale && (holy.includes(sq) || pl.soldiers >= 750));
-  return hasGoodTarget || pl.soldiers >= 1100;
+  if (prof.doctrine === "otk_hoarder") {
+    return isOtkReady(pl, prof, players, owners, holy) || targets.some((sq) => holy.includes(sq) && !owners[sq].kale && pl.soldiers >= 600);
+  }
+  const hasGoodTarget = targets.some((sq) => !owners[sq].kale && (holy.includes(sq) || pl.soldiers >= 700));
+  return hasGoodTarget || pl.soldiers >= 1050;
 }
 
 export function cardValueForKeep(cid: string, profile: AiProfile): number {
   const c = cardById(cid);
   if (!c) return 0;
-  if (cid === "iptal-x") return 100;
-  if (cid === "iptal-red" || cid === "yeni-cerberus" || cid === "savunma-orada-dur") return 90;
-  if (isAkinCancelCard(c)) return profile.personality === "defensive" ? 88 : 75;
-  if (isAkinStartCard(c)) return profile.personality === "aggressive" ? 86 : 64;
-  if (c.set === "Müdahale") return profile.personality === "schemer" ? 78 : 55;
-  if (c.set === "Zar A") return 68;
+  if (profile.doctrine === "clueless") return 40 + (c.name.length % 20);
+  if (cid === "iptal-x") return profile.doctrine === "staller" || profile.doctrine === "fortress_master" ? 110 : 100;
+  if (cid === "iptal-red" || cid === "yeni-cerberus" || cid === "savunma-orada-dur") {
+    return profile.doctrine === "fortress_master" || profile.doctrine === "staller" ? 105 : 90;
+  }
+  if (isAkinCancelCard(c)) return profile.doctrine === "fortress_master" || profile.doctrine === "staller" ? 96 : 74;
+  if (isAkinStartCard(c)) {
+    if (profile.doctrine === "otk_hoarder") return 115;
+    if (profile.doctrine === "ultra_aggressive") return 95;
+    return 66;
+  }
+  if (c.set === "Müdahale") return profile.doctrine === "machiavellian" ? 84 : 58;
+  if (c.set === "Zar A") return profile.doctrine === "otk_hoarder" || profile.doctrine === "master_strategist" ? 82 : 68;
   return 50;
 }
 
-export function pickAiDiscardIndex(actorId: number, hand: string[]): number {
+export function pickAiDiscardIndex(actorId: number, hand: string[], player?: Player): number {
   if (hand.length <= 1) return 0;
-  const prof = getAiProfile(actorId);
+  const prof = getAiProfile(player ?? actorId);
+  if (prof.doctrine === "clueless") return Math.floor(Math.random() * hand.length);
   let bestIdx = 0;
   let minVal = Infinity;
   hand.forEach((cid, i) => {
@@ -258,10 +444,16 @@ export function pickAiTurnCard(
   lastWonTurn: number | null,
 ): number | null {
   const pl = players[actorId];
-  const prof = getAiProfile(actorId);
+  const prof = getAiProfile(pl ?? actorId);
   if (!pl || pl.hand.length === 0 || pl.noCardPlayTurns > 0) return null;
 
+  if (prof.doctrine === "clueless" && Math.random() < 0.35) {
+    const playable = pl.hand.map((cid, idx) => ({ cid, idx })).filter((x) => canPlay(x.cid, curPhase));
+    return playable.length > 0 ? playable[Math.floor(Math.random() * playable.length)].idx : null;
+  }
+
   const leader = pickLeadingRival(actorId, players, owners, holy);
+  const otkUnleashed = isOtkReady(pl, prof, players, owners, holy);
   let bestIdx: number | null = null;
   let bestPriority = 0;
 
@@ -271,46 +463,45 @@ export function pickAiTurnCard(
     if (!c) return;
     let priority = 0;
 
-    // Post-win bonus cards (always grab right away in end phase!)
     if (
       (cid === "yeni-parali-askerler" || cid === "yeni-savas-ganimet" || cid === "tepki-ganimet-paylasimi" || cid === "yeni-kizil-tug") &&
       lastWonTurn === actorId
     ) {
-      priority = 98;
+      priority = 99;
     } else if (cid === "yeni-oruc-reis" || cid === "tepki-bayulgen-merhameti" || cid === "yeni-ragnar-lothbrok") {
       priority = 95;
     } else if (cid === "eko-kahraman" || cid === "kendi-hibe" || cid === "eko-dugun" || cid === "yeni-kostebek") {
-      priority = 88;
+      priority = prof.doctrine === "master_strategist" ? 93 : 88;
     } else if (cid === "yeni-alamut" || cid === "yeni-akin-kacis") {
-      priority = getOwnedCities(actorId, owners).length > 0 ? 86 : 0;
+      priority = getOwnedCities(actorId, owners).length > 0 ? (prof.doctrine === "fortress_master" ? 96 : 84) : 0;
     } else if (cid === "yeni-pusu-desen" || cid === "yeni-hedef-ok") {
-      priority = 75;
+      priority = prof.doctrine === "machiavellian" ? 86 : 75;
     } else if (cid === "eko-kitlik" || cid === "eko-vergi") {
-      priority = pl.soldiers <= players[leader].soldiers ? 62 : 20;
+      priority = prof.doctrine === "bankruptor" || prof.doctrine === "staller" || pl.soldiers <= players[leader].soldiers ? 80 : 24;
     } else if (cid === "kendi-toy-kurultay") {
       const minS = Math.min(...players.map((p) => p.soldiers));
-      priority = pl.soldiers === minS ? 90 : 0;
-    } else if (hasEffect(c, "kart_cek") && pl.hand.length <= 3) {
-      priority = prof.prefersCards ? 84 : 70;
+      priority = pl.soldiers === minS ? 92 : 0;
+    } else if (hasEffect(c, "kart_cek") && pl.hand.length <= (prof.doctrine === "otk_hoarder" ? 4 : 3)) {
+      priority = prof.doctrine === "otk_hoarder" ? 92 : prof.prefersCards ? 85 : 70;
     } else if (curPhase === "roll") {
-      if (cid === "viyana-savunmasi" && pl.soldiers >= 750 && prof.personality === "defensive") priority = 82;
-      else if (cid === "yeni-kavim-gocu" && getUnownedCities(owners).some((id) => holy.includes(id))) priority = 86;
-      else if (cid === "yeni-piri-reis" && prof.personality === "schemer") priority = 72;
+      if (cid === "viyana-savunmasi" && pl.soldiers >= 700 && (prof.doctrine === "fortress_master" || prof.doctrine === "staller")) priority = 90;
+      else if (cid === "yeni-kavim-gocu" && getUnownedCities(owners).some((id) => holy.includes(id))) priority = 89;
+      else if (cid === "yeni-piri-reis" && (prof.doctrine === "machiavellian" || prof.doctrine === "master_strategist")) priority = 76;
       else if (c.trigger === "sira_bende_zar_oncesi" && !hasEffect(c, "akin_baslat")) {
-        priority = prof.personality === "aggressive" ? 76 : 60;
+        priority = prof.doctrine === "ultra_aggressive" ? 78 : 62;
       } else if (cid === "kendi-pazarlik" || cid === "yeni-buyuk-iskender") {
-        priority = 74;
-      } else if (cid === "kendi-erlik-han" && pl.soldiers >= 1100 && prof.personality === "aggressive") {
-        priority = 70;
+        priority = 76;
+      } else if (cid === "kendi-erlik-han" && pl.soldiers >= 1000 && (prof.doctrine === "ultra_aggressive" || otkUnleashed)) {
+        priority = 80;
       }
     } else if (curPhase === "end") {
       if (cid === "eko-napolyon") {
         const hasHolyEmpty = getUnownedCities(owners).some((id) => holy.includes(id));
-        if ((hasHolyEmpty && pl.soldiers >= 650) || pl.soldiers >= 950) priority = 85;
-      } else if (cid === "ekn-imparatorluk-fermani" && pl.soldiers >= 1200) {
-        priority = 78;
+        if ((hasHolyEmpty && pl.soldiers >= 650) || pl.soldiers >= 950) priority = 87;
+      } else if (cid === "ekn-imparatorluk-fermani" && pl.soldiers >= 1150) {
+        priority = 82;
       } else if (cid === "eko-iskan") {
-        priority = 76;
+        priority = prof.doctrine === "master_strategist" ? 86 : 76;
       } else if (
         cid === "veba" ||
         cid === "yeni-cor" ||
@@ -331,22 +522,32 @@ export function pickAiTurnCard(
         cid === "ekn-buyuk-kumpas" ||
         cid === "kendi-suikast"
       ) {
-        priority = prof.personality === "schemer" ? 89 : prof.personality === "aggressive" ? 68 : 62;
+        if (prof.doctrine === "machiavellian" || prof.doctrine === "bankruptor" || prof.doctrine === "staller") priority = 91;
+        else priority = 68;
       } else if (cid === "yeni-rest") {
-        priority = prof.personality !== "aggressive" || pl.soldiers < players[leader].soldiers ? 74 : 25;
-      } else if (cid === "yeni-cengizhan" && getRivalCities(actorId, owners).length > 0 && pl.soldiers >= 350) {
-        priority = prof.personality === "aggressive" ? 84 : 68;
-      } else if (cid === "yeni-goklerin-sadik-kanadi" && getRivalCities(actorId, owners).length > 0 && pl.soldiers >= 400) {
-        priority = 76;
-      } else if (cid === "kendi-ahit" && prof.personality === "defensive") {
-        priority = 72;
+        priority = prof.doctrine !== "ultra_aggressive" || pl.soldiers < players[leader].soldiers ? 76 : 25;
+      } else if (cid === "yeni-cengizhan" && getRivalCities(actorId, owners).length > 0 && pl.soldiers >= 300) {
+        if (prof.doctrine === "otk_hoarder" && !otkUnleashed) priority = 0;
+        else priority = prof.doctrine === "ultra_aggressive" ? 90 : 78;
+      } else if (cid === "yeni-goklerin-sadik-kanadi" && getRivalCities(actorId, owners).length > 0 && pl.soldiers >= 360) {
+        if (prof.doctrine === "otk_hoarder" && !otkUnleashed) priority = 0;
+        else priority = 80;
+      } else if (cid === "kendi-ahit" && (prof.doctrine === "fortress_master" || prof.doctrine === "staller")) {
+        priority = 78;
       } else if (isAkinStartCard(c)) {
         const rivals = getRivalCities(actorId, owners);
-        if (rivals.length > 0 && pl.soldiers >= 300) {
-          if (prof.personality === "aggressive") priority = 83;
-          else if (prof.personality === "schemer") priority = 73;
-          else if (
-            prof.personality === "defensive" &&
+        if (rivals.length > 0 && pl.soldiers >= 260) {
+          if (prof.doctrine === "otk_hoarder") {
+            priority = otkUnleashed ? 94 : 0; // Tekde bitirici hazır değilse akın kartını sakla!
+          } else if (prof.doctrine === "ultra_aggressive" || prof.doctrine === "bankruptor") {
+            priority = 90;
+          } else if (prof.doctrine === "machiavellian" || prof.doctrine === "master_strategist") {
+            priority = 78;
+          } else if (prof.doctrine === "staller") {
+            const leaderHoly = holy.filter((id) => owners[id]?.owner === leader).length;
+            priority = leaderHoly >= 2 ? 86 : 45;
+          } else if (
+            prof.doctrine === "fortress_master" &&
             (pl.soldiers >= 950 || rivals.some((sq) => holy.includes(sq) && !owners[sq].kale))
           ) {
             priority = 66;
@@ -367,10 +568,13 @@ export function pickAiTurnCard(
 export function shouldAiBuyCard(actorId: number, players: Player[], canBuyCard: boolean): boolean {
   if (!canBuyCard) return false;
   const pl = players[actorId];
-  const prof = getAiProfile(actorId);
+  const prof = getAiProfile(pl ?? actorId);
   if (pl.hand.length >= MAX_HAND) return false;
-  if (prof.personality === "schemer") return pl.soldiers >= prof.drawCardReserve && pl.hand.length < 4;
-  if (prof.personality === "defensive") return pl.soldiers >= prof.drawCardReserve && pl.hand.length < 4;
+  if (prof.doctrine === "clueless") return pl.soldiers >= 900 && Math.random() < 0.3;
+  if (prof.doctrine === "otk_hoarder") return pl.soldiers >= prof.drawCardReserve && pl.hand.length < MAX_HAND;
+  if (prof.personality === "schemer" || prof.personality === "defensive") {
+    return pl.soldiers >= prof.drawCardReserve && pl.hand.length < 4;
+  }
   return pl.soldiers >= prof.drawCardReserve && pl.hand.length < 3;
 }
 
@@ -383,30 +587,41 @@ export function pickAiCounterReaction(
   holy: number[],
 ): "iptal-red" | "iptal-x" | "tepki-yasak-ferman" | "celik-ayna" | "karanlik-tilsim" | "kan-sarhoslugu-800" | null {
   const pl = players[rid];
-  const prof = getAiProfile(rid);
+  const prof = getAiProfile(pl ?? rid);
   const c = cardById(cardId);
   if (!pl || !c) return null;
 
+  if (prof.doctrine === "clueless") return null;
+
   const casterScore = playerThreatScore(caster, players, owners, holy);
   const myScore = playerThreatScore(rid, players, owners, holy);
-  const isDangerous = casterScore >= myScore || isAkinStartCard(c) || cardId === "veba" || cardId === "ekn-buyuk-kumpas";
+  const casterHoly = holy.filter((id) => owners[id]?.owner === caster).length;
+  const isDangerous =
+    casterScore >= myScore ||
+    casterHoly >= 3 ||
+    isAkinStartCard(c) ||
+    cardId === "veba" ||
+    cardId === "ekn-buyuk-kumpas";
 
   if (cardId === "kan-sarhosluğu") {
-    return pl.soldiers >= 1100 && prof.personality === "defensive" ? "kan-sarhoslugu-800" : null;
+    return pl.soldiers >= 1050 && (prof.doctrine === "fortress_master" || prof.doctrine === "staller")
+      ? "kan-sarhoslugu-800"
+      : null;
   }
 
   const isZarCard = Boolean(c.effect.some((e) => e.t === "zar" || e.t === "zar_kendi" || e.t === "zar_rakip"));
-  if (isZarCard && pl.hand.includes("karanlik-tilsim") && prof.personality !== "aggressive") {
+  if (isZarCard && pl.hand.includes("karanlik-tilsim") && prof.doctrine !== "ultra_aggressive") {
     return "karanlik-tilsim";
   }
-  if (isDangerous && pl.hand.includes("celik-ayna") && prof.personality === "schemer") {
+  if (isDangerous && pl.hand.includes("celik-ayna") && (prof.doctrine === "machiavellian" || prof.doctrine === "master_strategist")) {
     return "celik-ayna";
   }
-  if (isDangerous && prof.personality === "defensive") {
+  if (isDangerous && (prof.doctrine === "fortress_master" || prof.doctrine === "staller")) {
     if (pl.hand.includes("iptal-red")) return "iptal-red";
     if (pl.hand.includes("tepki-yasak-ferman")) return "tepki-yasak-ferman";
+    if (casterHoly >= 3 && pl.hand.includes("iptal-x")) return "iptal-x";
   }
-  if (isDangerous && (isAkinStartCard(c) || cardId === "ekn-buyuk-kumpas") && prof.personality === "schemer") {
+  if (isDangerous && (isAkinStartCard(c) || cardId === "ekn-buyuk-kumpas") && prof.doctrine === "machiavellian") {
     if (pl.hand.includes("iptal-red")) return "iptal-red";
   }
   return null;
@@ -417,14 +632,17 @@ export function pickAiCancelDefenseCard(
   uniqueIds: string[],
   owners: Record<number, CityState>,
   holy: number[],
+  players?: Player[],
 ): string | null {
   if (uniqueIds.length === 0) return null;
-  const prof = getAiProfile(cfg.def);
+  const prof = getAiProfile(players?.[cfg.def] ?? cfg.def);
+  if (prof.doctrine === "clueless") {
+    return Math.random() < 0.45 ? uniqueIds[0] : null;
+  }
   const isHighValue = holy.includes(cfg.sq) || owners[cfg.sq]?.taht;
 
-  // Prefer non-canceling / trap cards or Cerberus if defensive/aggressive, save X for Holy/Taht
   const order =
-    prof.personality === "defensive" || isHighValue
+    prof.doctrine === "fortress_master" || prof.doctrine === "staller" || isHighValue
       ? [
           "yeni-elbis-han",
           "tepki-seyit-onbasi",
@@ -452,7 +670,7 @@ export function pickAiCancelDefenseCard(
   for (const cid of order) {
     if (uniqueIds.includes(cid)) return cid;
   }
-  return prof.personality === "defensive" || isHighValue ? uniqueIds[0] : null;
+  return prof.doctrine === "fortress_master" || prof.doctrine === "staller" || isHighValue ? uniqueIds[0] : null;
 }
 
 export function pickAiLoseReactionCard(
@@ -463,9 +681,10 @@ export function pickAiLoseReactionCard(
   holy: number[],
 ): string | null {
   if (eligible.length === 0) return null;
-  const prof = getAiProfile(cfg.def);
+  const prof = getAiProfile(players[cfg.def] ?? cfg.def);
+  if (prof.doctrine === "clueless" && Math.random() < 0.5) return null;
   const isValuable = holy.includes(cfg.sq) || owners[cfg.sq]?.taht || getOwnedCities(cfg.def, owners).length === 1;
-  if (!isValuable && prof.personality === "aggressive") return null;
+  if (!isValuable && prof.doctrine === "ultra_aggressive") return null;
 
   const pref = [
     "etki-umay-ana",
@@ -495,15 +714,16 @@ export function pickAiDuelCardIndex(
   aTot: number,
   dTot: number,
   won: boolean,
+  players?: Player[],
 ): number | null {
   if (duelCards.length === 0) return null;
-  const prof = getAiProfile(actor);
+  const prof = getAiProfile(players?.[actor] ?? actor);
+  if (prof.doctrine === "clueless" && Math.random() < 0.45) return null;
+
   const done = rolls.length === 4;
   const isAtk = actor === cfg.atk;
 
-  // 1. Pre-dice / mid-dice cards
   if (!done) {
-    // Flip terrible 1st die with Ceren Taktiği
     const ceren = duelCards.find((x) => x.cid === "yeni-ceren-taktigi");
     if (ceren) {
       const firstDie = isAtk ? rolls[0] : rolls[1];
@@ -518,13 +738,11 @@ export function pickAiDuelCardIndex(
       const found = duelCards.find((x) => x.cid === pid);
       if (found) return found.idx;
     }
-    // Any Zar A boost when aggressive/defensive
     const zarMod = duelCards.find((x) => x.card.set === "Zar A" || x.card.id === "yeni-bukrek");
-    if (zarMod && prof.personality !== "defensive") return zarMod.idx;
+    if (zarMod && prof.doctrine !== "fortress_master") return zarMod.idx;
     return null;
   }
 
-  // 2. Post-dice save / finish cards
   const actorLosing = isAtk ? !won : won;
   if (actorLosing) {
     const saveOrder = isAtk
@@ -557,14 +775,16 @@ export function pickAiMudahaleChoice(
   owners: Record<number, CityState>,
   holy: number[],
 ): { side: "atk" | "def"; delta?: number } {
-  const prof = getAiProfile(actor);
+  const prof = getAiProfile(players[actor] ?? actor);
+  if (prof.doctrine === "clueless") {
+    return forbidDefSupport ? { side: "atk", delta: 1 } : { side: Math.random() < 0.5 ? "atk" : "def", delta: 2 };
+  }
   const atkThreat = playerThreatScore(atk, players, owners, holy);
   const defThreat = playerThreatScore(def, players, owners, holy);
   const card = cardById(cardId);
   const isDebuff = Boolean(card && hasEffect(card, "zar_rakip") && !hasEffect(card, "zar_destek"));
 
   if (cardId === "tepki-truva-ati") {
-    // Hurt the bigger threat (or boost underdog)
     if (atkThreat >= defThreat) return { side: "atk", delta: -2 };
     return forbidDefSupport ? { side: "atk", delta: 2 } : { side: "def", delta: 2 };
   }
@@ -572,9 +792,8 @@ export function pickAiMudahaleChoice(
   if (isDebuff) {
     return atkThreat >= defThreat ? { side: "atk" } : { side: "def" };
   }
-  if (prof.personality === "aggressive") {
+  if (prof.doctrine === "ultra_aggressive" || prof.doctrine === "bankruptor") {
     return atkThreat <= defThreat || forbidDefSupport ? { side: "atk" } : { side: "def" };
   }
-  // Schemer/defensive helps whoever is behind
   return atkThreat < defThreat || forbidDefSupport ? { side: "atk" } : { side: "def" };
 }

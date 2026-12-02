@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { BookOpen, Castle, Coins, Flame, Mountain, Scroll, Shield, Skull, Snowflake, Star, Swords, Users, X } from "lucide-react";
 import { getAiProfile } from "../aiEngine";
+import { getSeatAvatar } from "../avatarsData";
 import { boardData, cityIds, HOLY_WIN_GOAL, MAX_HAND, type CityState, type Player } from "../boardData";
 import { ALL_CARDS, cardById } from "../cardsData";
 import type { LogEntry } from "../gameTypes";
@@ -46,12 +47,13 @@ export function PlayerAvatar({
   size = "md",
   className = "",
 }: {
-  player: Pick<Player, "id" | "name" | "color">;
+  player: Pick<Player, "id" | "name" | "color" | "avatarId">;
   size?: "sm" | "md" | "lg" | "xl";
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  const src = PORTRAITS[player.id];
+  const resolved = getSeatAvatar(player.id, player.avatarId);
+  const src = resolved.img || PORTRAITS[player.id];
   const sizeClass =
     size === "sm"
       ? "h-8 w-8"
@@ -205,9 +207,9 @@ export function PlayerSidebar({
                     {aiPlayers[p.id] ? (
                       <span
                         className="shrink-0 rounded border border-sky-400/45 bg-sky-950/75 px-1 py-0.5 text-[0.52rem] font-semibold text-sky-200"
-                        title={`Yapay Zeka · ${getAiProfile(p.id).title}`}
+                        title={`Yapay Zeka · ${getAiProfile(p).title}: ${getAiProfile(p).description}`}
                       >
-                        YZ·{getAiProfile(p.id).badge}
+                        YZ·{getAiProfile(p).badge}
                       </span>
                     ) : isMe && (isAiMode || isMultiplayer) ? (
                       <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-950/75 px-1 py-0.5 text-[0.52rem] font-semibold text-emerald-200">

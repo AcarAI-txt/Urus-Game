@@ -20,6 +20,7 @@ export interface PublicLobbySummary {
 export interface RoomSeatInfo {
   seat: number;
   name: string | null;
+  avatarId?: string;
   occupied: boolean;
   online?: boolean;
 }
@@ -39,6 +40,8 @@ export interface RoomInfo {
 export interface GameRosterEntry {
   seat: number;
   name: string;
+  avatarId?: string;
+  aiProfileId?: string;
   isAi: boolean;
   active: boolean;
 }

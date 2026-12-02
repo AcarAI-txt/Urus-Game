@@ -77,14 +77,21 @@ export interface BattleResultBanner {
   atkId: number;
   atkName: string;
   atkColor: string;
+  atkAvatarId?: string;
   defId: number;
   defName: string;
   defColor: string;
+  defAvatarId?: string;
   sqName: string;
   won: boolean;
   scoreText: string;
   headline: string;
   subline?: string;
+  blockerId?: number;
+  blockerName?: string;
+  blockerAvatarId?: string;
+  blockerCardId?: string;
+  blockerCardName?: string;
 }
 
 export type DuelModal = {
@@ -234,6 +241,7 @@ export interface StagedCardEntry {
   status: "entering" | "active" | "toGrave";
   negated?: boolean;
   warPinned?: boolean;
+  note?: string;
 }
 
 export function defaultDuelConfig(

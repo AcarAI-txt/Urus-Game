@@ -1,11 +1,16 @@
 import { useState } from "react";
 import { Bot, Check, Copy, Dices, Globe, LogOut, Play, RefreshCw, ShieldAlert, Sparkles, Swords, Users, X } from "lucide-react";
+import { AI_ROSTER, pickRandomAiProfiles } from "../aiEngine";
+import { getAvatarById, TURKISH_AVATARS } from "../avatarsData";
 import { pickRandomKhanName, validatePlayerName } from "../nameFilter";
 import type { GameMode, PublicLobbySummary, RoomInfo } from "../multiplayer";
+import { AvatarPickerModal } from "./AvatarPickerModal";
 import type { CapacityOption, CreateRoomOptions } from "./HomeScreen";
 
 interface LobbyModalProps {
   initialName: string;
+  selectedAvatarId?: string;
+  onChangeAvatar?: (avatarId: string) => void;
   initialMode: "ai" | "multi";
   wsUrl: string;
   onChangeWsUrl: (url: string) => void;
@@ -17,12 +22,12 @@ interface LobbyModalProps {
   publicLobbies: PublicLobbySummary[];
   onRefreshLobbies: () => void;
   onCreateRoom: (opts: CreateRoomOptions) => void;
-  onJoinRoom: (code: string, playerName: string) => void;
+  onJoinRoom: (code: string, playerName: string, avatarId?: string) => void;
   onSpectateRoom?: (code: string) => void;
   onToggleAiFill: (fillWithAi: boolean) => void;
   onStartMultiplayer: () => void;
   onLeaveRoom: () => void;
-  onStartAiSolo: (playerName: string) => void;
+  onStartAiSolo: (playerName: string, selectedAiIds?: string[], avatarId?: string) => void;
   onReturnHome?: () => void;
   onClose: () => void;
 }
@@ -39,6 +44,8 @@ const SEAT_AI_DEFAULTS = ["Börü Han", "Tomris Hatun", "Alp Er Tunga", "Bilge K
 
 export function LobbyModal({
   initialName,
+  selectedAvatarId = "bilge-kagan",
+  onChangeAvatar,
   initialMode,
   wsUrl,
   onChangeWsUrl,
@@ -68,6 +75,8 @@ export function LobbyModal({
   const [fillWithAi, setFillWithAi] = useState(true);
   const [copied, setCopied] = useState(false);
   const [showServerCfg, setShowServerCfg] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const activeAvatar = getAvatarById(selectedAvatarId);
 
   const nameCheck = validatePlayerName(name);
   const isHost = room !== null && mySeat === room.hostSeat;
@@ -149,12 +158,22 @@ export function LobbyModal({
           </div>
         )}
 
-        {/* Takma Ad + Rastgele İsim + Argo/Küfür Filtresi */}
+        {/* Takma Ad + Avatar Seçimi + Rastgele İsim */}
         {!room && (
           <div className="rounded-lg border border-amber-500/30 bg-black/45 p-3">
-            <label className="mb-1.5 block font-display text-xs tracking-wider text-gold uppercase">
-              Kağan Takma Adın
-            </label>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label className="font-display text-xs tracking-wider text-gold uppercase">
+                Kağan Takma Adın & Avatar
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAvatarPicker(true)}
+                className="flex items-center gap-1.5 rounded border border-amber-500/50 bg-stone-900 px-2 py-1 text-[11px] font-semibold text-amber-200 hover:border-amber-300"
+              >
+                <img src={activeAvatar.img} alt={activeAvatar.name} className="h-5 w-5 rounded object-cover object-top" />
+                {activeAvatar.name} ({TURKISH_AVATARS.length})
+              </button>
+            </div>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -192,16 +211,19 @@ export function LobbyModal({
         {!room && tab === "ai" && (
           <div className="flex flex-col gap-3 rounded-lg border border-amber-500/25 bg-black/35 p-3">
             <p className="text-xs leading-relaxed text-parchment/90">
-              Senin seçtiğin isimle <strong className="text-gold">3 Yapay Zeka Kağanına</strong> (Börü Han · Saldırgan,
-              Tomris Hatun · Savunmacı, Alp Er Tunga · Fırsatçı) karşı hemen sefere çıkarsın.
+              {AI_ROSTER.length} farklı yapay zeka komutanından (Çok Saldırgan, Makyevelist, Oyun Uzatıcı, İflas Avcısı, Acemi, Tekde Bitirici, Üstün Stratejist, Savunma Hakimi) rastgele <strong className="text-gold">3 Yapay Zeka Kağanına</strong> karşı sefere çık.
             </p>
             <button
               type="button"
               disabled={!nameCheck.ok}
-              onClick={() => nameCheck.ok && onStartAiSolo(nameCheck.name)}
+              onClick={() => {
+                if (!nameCheck.ok) return;
+                const picks = pickRandomAiProfiles(3, [selectedAvatarId]).map((p) => p.id);
+                onStartAiSolo(nameCheck.name, picks, selectedAvatarId);
+              }}
               className="btn-rune w-full py-2.5 text-sm font-bold"
             >
-              <Play className="h-4 w-4" /> Yapay Zekaya Karşı Başlat
+              <Play className="h-4 w-4" /> Rastgele 3 YZ'ye Karşı Başlat
             </button>
           </div>
         )}
@@ -488,6 +510,13 @@ export function LobbyModal({
           </div>
         )}
       </div>
+      {showAvatarPicker && (
+        <AvatarPickerModal
+          selectedId={selectedAvatarId}
+          onSelect={(avId) => onChangeAvatar?.(avId)}
+          onClose={() => setShowAvatarPicker(false)}
+        />
+      )}
     </div>
   );
 }
