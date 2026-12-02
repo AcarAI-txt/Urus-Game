@@ -97,12 +97,12 @@ export function getDefaultWsUrl(): string {
   const envUrl = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_MP_SERVER_URL;
   if (envUrl) return envUrl;
   if (typeof window === "undefined") return "ws://localhost:3001/ws";
-  // Capacitor Android WebView icinde https://localhost kullanilirsa dogrudan yerel emulator koprusune git
+  // Capacitor Android/iOS icinde dogrudan kalici Railway canli sunucusuna baglan
   const isCapacitorNative =
     window.location.protocol === "capacitor:" ||
     (window.location.hostname === "localhost" && window.location.port === "");
   if (isCapacitorNative) {
-    return "ws://10.0.2.2:3001/ws";
+    return "wss://urus-server-production.up.railway.app/ws";
   }
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}/ws`;
