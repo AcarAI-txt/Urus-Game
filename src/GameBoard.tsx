@@ -5435,7 +5435,7 @@ export function GameBoard() {
           <p className="text-xs text-parchment">Bankadaki diğer yarıyı (+{modal.half} Asker) vereceğin oyuncuyu seç:</p>
           <div className="flex flex-wrap justify-center gap-2">
             {players
-              .filter((p) => p.id !== modal.caster)
+              .filter((p) => p.id !== modal.caster && activeSeats[p.id] !== false)
               .map((p) =>
                 playerBtn(p.id, () => {
                   updatePlayers((ps) => ps.map((pl, i) => (i === p.id ? { ...pl, soldiers: pl.soldiers + modal.half } : pl)));
@@ -7788,13 +7788,13 @@ export function GameBoard() {
       case "manip": {
         const { a, b } = modal;
         title = "Manipülatör";
-        text = "Saldıranı (sen hariç) ve hedef şehri seç.";
+        text = "1) Saldıranı (sen hariç) seç, ardından 2) Hedef şehri seç:";
         const cities = a === null ? [] : getRivalCities(a, owners);
         body = (
           <>
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2 shrink-0">
               {players
-                .filter((p) => p.id !== turn)
+                .filter((p) => p.id !== turn && activeSeats[p.id] !== false)
                 .map((p) => playerBtn(p.id, () => setModal({ kind: "manip", a: p.id, b: null }), a === p.id))}
             </div>
             {a !== null &&
@@ -7805,7 +7805,7 @@ export function GameBoard() {
               ) : (
                 <p className="text-xs text-muted-foreground">{players[a].name} için saldırılabilecek şehir yok.</p>
               ))}
-            <div className="flex gap-3">
+            <div className="flex shrink-0 flex-wrap justify-center gap-3 pt-1">
               <button className="btn-rune" disabled={a === null || b === null} onClick={() => startAkinFromTarget(a as number, b as number, "board")}>
                 <Swords className="h-4 w-4" /> Düelloyu Başlat
               </button>
@@ -8274,7 +8274,7 @@ export function GameBoard() {
           <>
             <div className="flex flex-wrap justify-center gap-2">
               {players
-                .filter((p) => p.id !== turn)
+                .filter((p) => p.id !== turn && activeSeats[p.id] !== false)
                 .map((p) => playerBtn(p.id, () => confirmPlayerPickAction(p.id, modal.cardId, modal.idx), false, `${p.soldiers} Asker`))}
             </div>
             {cancelBtn}

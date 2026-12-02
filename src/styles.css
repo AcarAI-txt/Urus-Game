@@ -238,7 +238,7 @@ button,
 /* Tahta Çerçevesi */
 .board-frame {
   position: relative;
-  z-index: 2;
+  z-index: auto;
   border: 6px solid #6b5226;
   outline: 2px solid #c8a253;
   outline-offset: -11px;
@@ -1199,7 +1199,7 @@ button,
     bottom: max(0.5rem, env(safe-area-inset-bottom));
     left: max(0.5rem, env(safe-area-inset-left));
     right: max(0.5rem, env(safe-area-inset-right));
-    z-index: 45;
+    z-index: 46;
     padding: 0.85rem;
     border-radius: 10px;
     gap: 0.55rem;
@@ -1209,7 +1209,7 @@ button,
 
   .city-list {
     max-width: 100%;
-    max-height: 44dvh;
+    max-height: 36dvh;
   }
 
   .catalog-panel {
