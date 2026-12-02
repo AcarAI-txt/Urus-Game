@@ -1,5 +1,5 @@
 import type { CityState, Player } from "./boardData";
-import type { LogEntry, Modal, Phase, StagedCardEntry } from "./gameTypes";
+import type { BattleResultBanner, LogEntry, Modal, Phase, StagedCardEntry } from "./gameTypes";
 
 export type GameMode = "normal" | "ranked";
 
@@ -71,6 +71,7 @@ export interface GameSnapshot {
   turnSeconds?: number;
   turnTimerPaused?: boolean;
   akinTimerSec?: number | null;
+  battleBanner?: BattleResultBanner | null;
   mode?: GameMode;
 }
 

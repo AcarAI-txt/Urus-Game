@@ -66,7 +66,7 @@ import { CardPreviewModal, GraveyardModal } from "./components/GraveyardModal";
 import { HandDock } from "./components/HandDock";
 import { HomeScreen, type CapacityOption, type CreateRoomOptions } from "./components/HomeScreen";
 import { LobbyModal } from "./components/LobbyModal";
-import { PlayerSidebar } from "./components/PlayerSidebar";
+import { PlayerAvatar, PlayerSidebar } from "./components/PlayerSidebar";
 import { WarriorPawn } from "./components/WarriorPawn";
 import { Die, faceRotation } from "./Dice";
 import {
@@ -116,6 +116,7 @@ import {
   getUnownedCities,
   isProtectedFromAkin,
   type AkinTargetKind,
+  type BattleResultBanner,
   type DuelConfig,
   type DuelModal,
   type LogEntry,
@@ -171,14 +172,18 @@ interface ReactionLayer {
 }
 
 const EMBER_SPARKS = [
-  { left: "10%", dur: "5.8s", delay: "0s", drift: "18px" },
-  { left: "22%", dur: "7.2s", delay: "1.4s", drift: "-14px" },
-  { left: "35%", dur: "5.1s", delay: "2.7s", drift: "22px" },
-  { left: "48%", dur: "6.4s", delay: "0.8s", drift: "-18px" },
-  { left: "57%", dur: "4.9s", delay: "3.1s", drift: "12px" },
-  { left: "68%", dur: "6.8s", delay: "1.9s", drift: "-22px" },
-  { left: "79%", dur: "5.5s", delay: "0.4s", drift: "16px" },
-  { left: "90%", dur: "6.1s", delay: "2.3s", drift: "-15px" },
+  { left: "6%", dur: "5.2s", delay: "0s", drift: "18px" },
+  { left: "14%", dur: "6.4s", delay: "1.1s", drift: "-14px" },
+  { left: "22%", dur: "4.9s", delay: "2.3s", drift: "22px" },
+  { left: "30%", dur: "5.8s", delay: "0.6s", drift: "-16px" },
+  { left: "38%", dur: "6.9s", delay: "1.9s", drift: "14px" },
+  { left: "46%", dur: "5.1s", delay: "2.8s", drift: "-20px" },
+  { left: "54%", dur: "4.7s", delay: "0.4s", drift: "16px" },
+  { left: "62%", dur: "6.3s", delay: "1.5s", drift: "-18px" },
+  { left: "70%", dur: "5.4s", delay: "3.1s", drift: "20px" },
+  { left: "78%", dur: "6.7s", delay: "0.9s", drift: "-22px" },
+  { left: "86%", dur: "5.0s", delay: "2.1s", drift: "14px" },
+  { left: "93%", dur: "5.9s", delay: "1.3s", drift: "-15px" },
 ];
 
 function BoardCornerOrnament({ className }: { className: string }) {
@@ -291,6 +296,17 @@ export function GameBoard() {
   const [cardHold, setCardHold] = useState(false);
   const [previewCardId, setPreviewCardId] = useState<string | null>(null);
   const [flashSq, setFlashSq] = useState<number | null>(null);
+  const [battleBanner, setBattleBanner] = useState<BattleResultBanner | null>(null);
+  const [dismissedBannerId, setDismissedBannerId] = useState<number | null>(null);
+  const battleBannerSeqRef = useRef(0);
+  useEffect(() => {
+    if (!battleBanner) return;
+    const bid = battleBanner.id;
+    const tid = window.setTimeout(() => {
+      setBattleBanner((cur) => (cur?.id === bid ? null : cur));
+    }, 3200);
+    return () => window.clearTimeout(tid);
+  }, [battleBanner?.id]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [iosFsHint, setIosFsHint] = useState(false);
@@ -509,6 +525,37 @@ export function GameBoard() {
   const triggerFlashSquare = (sq: number) => {
     setFlashSq(sq);
     later(() => setFlashSq((cur) => (cur === sq ? null : cur)), 2200);
+  };
+  const triggerBattleBanner = (cfg: DuelConfig, won: boolean, scoreText: string, customSubline?: string) => {
+    const atkP = playersRef.current[cfg.atk];
+    const defP = playersRef.current[cfg.def];
+    const sqName = boardData[cfg.sq]?.name ?? "Şehir";
+    if (!atkP || !defP) return;
+    const headline = won
+      ? cfg.compensationInsteadOfCity > 0
+        ? `${atkP.name.toUpperCase()} ZAFER KAZANDI!`
+        : cfg.winEmptyCity
+          ? `${sqName.toUpperCase()} YERLE BİR OLDU!`
+          : `${sqName.toUpperCase()} FETHEDİLDİ!`
+      : `${sqName.toUpperCase()} ${defP.name.toUpperCase()} ELİNDE KALDI!`;
+    const subline =
+      customSubline ??
+      (won ? `${atkP.name} (${scoreText}) savunmayı kırdı` : `${defP.name} (${scoreText}) akını püskürttü`);
+    const nextId = Date.now() * 100 + (++battleBannerSeqRef.current % 100);
+    setBattleBanner({
+      id: nextId,
+      atkId: atkP.id,
+      atkName: atkP.name,
+      atkColor: atkP.color,
+      defId: defP.id,
+      defName: defP.name,
+      defColor: defP.color,
+      sqName,
+      won,
+      scoreText,
+      headline,
+      subline,
+    });
   };
   const addLog = (text: string) => setLog((l) => [{ id: ++logId.current, text }, ...l].slice(0, 18));
   const syncPiles = () => {
@@ -4283,6 +4330,7 @@ export function GameBoard() {
       ) {
         akinLoseContRef.current = (saved) => {
           if (saved) {
+            triggerBattleBanner(cfg, false, `${aTot} – ${dTot}`, `${playersRef.current[cfg.def].name} savunma kartıyla şehri korudu!`);
             finishInterruptedAkin();
           } else {
             resolveAkinOutcome(cfg, true, `${aTot} – ${dTot}`);
@@ -4413,6 +4461,7 @@ export function GameBoard() {
   }
 
   function resolveAkinOutcome(cfg: DuelConfig, won: boolean, scoreText: string) {
+    triggerBattleBanner(cfg, won, scoreText);
     const prev = ownersRef.current[cfg.sq];
     const razed = prev.taht || prev.kale;
     const city = boardData[cfg.sq].name;
@@ -5039,6 +5088,8 @@ export function GameBoard() {
     setStagedCards([]);
     setCardHold(false);
     setPreviewCardId(null);
+    setBattleBanner(null);
+    setDismissedBannerId(null);
     optionalOfferContRef.current = null;
     setDuelUnlockAt(0);
     setPhase("roll");
@@ -6869,16 +6920,24 @@ export function GameBoard() {
             Hedef: <span className="font-display">{boardData[cfg.sq].name}</span> (Zarsız düello — sırayla 50'şer asker yakılır)
           </p>
           <div className="flex w-full max-w-md items-stretch justify-between gap-2">
-            <div className={`duel-col duel-col-atk ${currentActor === "atk" ? "border-amber-400" : ""}`}>
-              <div className="font-display text-parchment">{players[cfg.atk].name}</div>
-              <div className="text-xs text-muted-foreground">Kalan: {players[cfg.atk].soldiers} Asker</div>
-              <div className="text-xs text-ember">Yakılan: {burnedAtk}</div>
+            <div className={`duel-col duel-col-atk ${currentActor === "atk" ? "duel-col-turn border-amber-400" : ""}`}>
+              <span className="rounded bg-rose-700/85 px-1.5 py-0.5 text-[0.55rem] font-bold tracking-wider text-rose-100 uppercase">
+                Saldıran
+              </span>
+              <PlayerAvatar player={players[cfg.atk]} size="lg" />
+              <div className="font-display text-xs sm:text-sm text-parchment truncate max-w-full">{players[cfg.atk].name}</div>
+              <div className="text-[0.68rem] text-muted-foreground">Kalan: {players[cfg.atk].soldiers}A</div>
+              <div className="text-[0.7rem] text-ember">Yakılan: {burnedAtk}</div>
             </div>
             <WarClashEmblem />
-            <div className={`duel-col duel-col-def ${currentActor === "def" ? "border-amber-400" : ""}`}>
-              <div className="font-display text-parchment">{players[cfg.def].name}</div>
-              <div className="text-xs text-muted-foreground">Kalan: {players[cfg.def].soldiers} Asker</div>
-              <div className="text-xs text-ember">Yakılan: {burnedDef}</div>
+            <div className={`duel-col duel-col-def ${currentActor === "def" ? "duel-col-turn border-amber-400" : ""}`}>
+              <span className="rounded bg-sky-700/85 px-1.5 py-0.5 text-[0.55rem] font-bold tracking-wider text-sky-100 uppercase">
+                Savunan
+              </span>
+              <PlayerAvatar player={players[cfg.def]} size="lg" />
+              <div className="font-display text-xs sm:text-sm text-parchment truncate max-w-full">{players[cfg.def].name}</div>
+              <div className="text-[0.68rem] text-muted-foreground">Kalan: {players[cfg.def].soldiers}A</div>
+              <div className="text-[0.7rem] text-ember">Yakılan: {burnedDef}</div>
             </div>
           </div>
           <p className="font-display text-sm text-gold">Sıra: {players[actorId].name}</p>
@@ -7035,31 +7094,41 @@ export function GameBoard() {
       const visibleBystanders = bystanders.filter((x) => (isMultiplayer ? x.pid === mpSeat : !aiPlayers[x.pid]));
       const curRoller = step === 0 || step === 2 ? atk : def;
 
-      const column = (pi: number, label: string, vals: (number | undefined)[], bonus: number, total: number, isDef: boolean) => (
-        <div className={`duel-col ${isDef ? "duel-col-def" : "duel-col-atk"}`}>
-          <div className="flex items-center justify-center gap-1.5 font-display text-parchment">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: players[pi].color }} />
-            <span className="truncate">{players[pi].name}</span>
-          </div>
-          <div className="text-[0.7rem] text-muted-foreground">{label}</div>
-          <div className="duel-rolls">
-            {vals.map((v, i) => (
-              <span key={i} className={`duel-slot ${v !== undefined ? "duel-slot-filled" : ""}`}>
-                {v ?? "–"}
-              </span>
-            ))}
-          </div>
-          {isDef && kale && <div className="text-[0.7rem] text-gold">+{cfg.kaleBonus} Kale</div>}
-          {isDef && cfg.defForced12 && <div className="text-[0.7rem] text-amber-300">Kürşad: 12</div>}
-          {!isDef && cfg.atkKurtAdam12 && <div className="text-[0.7rem] text-amber-300">Kurt Adam: 12</div>}
-          {bonus !== 0 && (
-            <div className={`text-[0.7rem] ${bonus > 0 ? "text-emerald-300" : "text-rose-400"}`}>
-              {bonus > 0 ? `+${bonus}` : bonus} Kart/Etki
+      const column = (pi: number, label: string, vals: (number | undefined)[], bonus: number, total: number, isDef: boolean) => {
+        const isActingNow = !done && curRoller === pi;
+        return (
+          <div className={`duel-col ${isDef ? "duel-col-def" : "duel-col-atk"} ${isActingNow ? "duel-col-turn" : ""}`}>
+            <span
+              className={`rounded px-1.5 py-0.5 text-[0.55rem] font-bold tracking-wider uppercase ${
+                isDef ? "bg-sky-700/85 text-sky-100" : "bg-rose-700/85 text-rose-100"
+              }`}
+            >
+              {label}
+            </span>
+            <PlayerAvatar player={players[pi]} size="lg" />
+            <div className="flex max-w-full items-center justify-center gap-1 font-display text-xs sm:text-sm text-parchment">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: players[pi].color }} />
+              <span className="truncate">{players[pi].name}</span>
             </div>
-          )}
-          <div className="font-display text-lg text-gold">Toplam: {total}</div>
-        </div>
-      );
+            <div className="duel-rolls">
+              {vals.map((v, i) => (
+                <span key={i} className={`duel-slot ${v !== undefined ? "duel-slot-filled" : ""}`}>
+                  {v ?? "–"}
+                </span>
+              ))}
+            </div>
+            {isDef && kale && <div className="text-[0.68rem] text-gold">+{cfg.kaleBonus} Kale</div>}
+            {isDef && cfg.defForced12 && <div className="text-[0.68rem] text-amber-300">Kürşad: 12</div>}
+            {!isDef && cfg.atkKurtAdam12 && <div className="text-[0.68rem] text-amber-300">Kurt Adam: 12</div>}
+            {bonus !== 0 && (
+              <div className={`text-[0.68rem] ${bonus > 0 ? "text-emerald-300" : "text-rose-400"}`}>
+                {bonus > 0 ? `+${bonus}` : bonus} Kart/Etki
+              </div>
+            )}
+            <div className="font-display text-base sm:text-lg font-bold text-gold">Toplam: {total}</div>
+          </div>
+        );
+      };
 
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Akın Düellosu">
@@ -8738,6 +8807,7 @@ export function GameBoard() {
     setClashActive(st.clashActive);
     setStagedCards(st.stagedCards);
     setFlashSq(st.flashSq);
+    if (st.battleBanner !== undefined) setBattleBanner(st.battleBanner ?? null);
     setAiPlayers(st.aiPlayers);
     setActiveSeats(st.activeSeats);
     if (typeof st.turnSeconds === "number") setTurnSeconds(st.turnSeconds);
@@ -8770,6 +8840,7 @@ export function GameBoard() {
       clashActive,
       stagedCards,
       flashSq,
+      battleBanner,
       aiPlayers,
       activeSeats,
       turnSeconds,
@@ -11538,6 +11609,72 @@ export function GameBoard() {
             {log[0] && (
               <div className="center-log-box relative z-[1] max-w-[95%] sm:max-w-md rounded border border-amber-500/35 bg-black/60 px-2 sm:px-3 py-0.5 sm:py-1 text-center text-[0.58rem] sm:text-[0.72rem] text-parchment shadow line-clamp-2">
                 {log[0].text}
+              </div>
+            )}
+
+            {battleBanner && battleBanner.id !== dismissedBannerId && winner === null && (
+              <div
+                className="battle-banner-in pointer-events-none absolute left-1/2 top-1/2 z-[38] w-[92%] max-w-md"
+                role="status"
+                aria-live="polite"
+              >
+                <div className="battle-banner-card pointer-events-auto relative flex flex-col items-center gap-2 rounded-xl px-3 py-3 sm:px-5 sm:py-4 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setDismissedBannerId(battleBanner.id)}
+                    className="absolute right-2 top-2 rounded-full border border-amber-500/40 bg-black/70 p-1 text-stone-300 hover:border-gold hover:text-white"
+                    aria-label="Savaş sonucunu kapat"
+                    title="Kapat"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <div className="flex w-full items-center justify-center gap-3 sm:gap-5">
+                    <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 transition-opacity ${battleBanner.won ? "opacity-100" : "opacity-65"}`}>
+                      <div className="relative">
+                        <PlayerAvatar player={{ id: battleBanner.atkId, name: battleBanner.atkName, color: battleBanner.atkColor }} size="lg" />
+                        {battleBanner.won && (
+                          <Crown className="absolute -right-1.5 -top-1.5 h-4 w-4 fill-gold text-gold drop-shadow" />
+                        )}
+                      </div>
+                      <span className="rounded bg-rose-700/85 px-1.5 py-0.5 text-[0.52rem] font-bold tracking-wider text-rose-100 uppercase">
+                        Saldıran
+                      </span>
+                      <span className="truncate max-w-full font-display text-[0.68rem] sm:text-xs font-bold text-parchment">
+                        {battleBanner.atkName}
+                      </span>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-center gap-1">
+                      <Swords className="h-5 w-5 sm:h-6 sm:w-6 text-gold animate-pulse" />
+                      <span className="rounded border border-amber-500/50 bg-black/80 px-2 py-0.5 font-display text-xs sm:text-sm font-bold text-gold">
+                        {battleBanner.scoreText}
+                      </span>
+                    </div>
+
+                    <div className={`flex min-w-0 flex-1 flex-col items-center gap-1 transition-opacity ${!battleBanner.won ? "opacity-100" : "opacity-65"}`}>
+                      <div className="relative">
+                        <PlayerAvatar player={{ id: battleBanner.defId, name: battleBanner.defName, color: battleBanner.defColor }} size="lg" />
+                        {!battleBanner.won && (
+                          <Shield className="absolute -right-1.5 -top-1.5 h-4 w-4 fill-sky-400 text-sky-100 drop-shadow" />
+                        )}
+                      </div>
+                      <span className="rounded bg-sky-700/85 px-1.5 py-0.5 text-[0.52rem] font-bold tracking-wider text-sky-100 uppercase">
+                        Savunan
+                      </span>
+                      <span className="truncate max-w-full font-display text-[0.68rem] sm:text-xs font-bold text-parchment">
+                        {battleBanner.defName}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="border-t border-amber-500/25 pt-1.5 w-full">
+                    <div className="font-display text-sm sm:text-base font-bold tracking-wider text-gold drop-shadow">
+                      {battleBanner.headline}
+                    </div>
+                    {battleBanner.subline && (
+                      <div className="text-[0.65rem] sm:text-xs text-parchment/85">{battleBanner.subline}</div>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
 

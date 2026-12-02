@@ -41,16 +41,32 @@ function renderLogWithCardLinks(text: string, onPreviewCard: (cardId: string) =>
   });
 }
 
-function LeaderPortrait({ player }: { player: Player }) {
+export function PlayerAvatar({
+  player,
+  size = "md",
+  className = "",
+}: {
+  player: Pick<Player, "id" | "name" | "color">;
+  size?: "sm" | "md" | "lg" | "xl";
+  className?: string;
+}) {
   const [failed, setFailed] = useState(false);
   const src = PORTRAITS[player.id];
+  const sizeClass =
+    size === "sm"
+      ? "h-8 w-8"
+      : size === "lg"
+        ? "h-12 w-12 sm:h-16 sm:w-16"
+        : size === "xl"
+          ? "h-14 w-14 sm:h-20 sm:w-20"
+          : "";
   return (
-    <div className="portrait-frame" style={{ borderColor: player.color }}>
+    <div className={`portrait-frame ${sizeClass} ${className}`} style={{ borderColor: player.color }}>
       {!failed && src ? (
         <img
           src={src}
           alt={player.name}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover object-top"
           onError={() => setFailed(true)}
         />
       ) : (
@@ -63,6 +79,10 @@ function LeaderPortrait({ player }: { player: Player }) {
       )}
     </div>
   );
+}
+
+function LeaderPortrait({ player }: { player: Player }) {
+  return <PlayerAvatar player={player} size="md" />;
 }
 
 interface PlayerSidebarProps {

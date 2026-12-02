@@ -72,6 +72,21 @@ export interface DuelConfig {
   cardId?: string;
 }
 
+export interface BattleResultBanner {
+  id: number;
+  atkId: number;
+  atkName: string;
+  atkColor: string;
+  defId: number;
+  defName: string;
+  defColor: string;
+  sqName: string;
+  won: boolean;
+  scoreText: string;
+  headline: string;
+  subline?: string;
+}
+
 export type DuelModal = {
   kind: "duel";
   cfg: DuelConfig;
