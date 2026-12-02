@@ -97,7 +97,6 @@ export function LobbiesSubView({
               {[
                 { key: "all" as const, label: "Tümü" },
                 { key: "normal" as const, label: "Normal" },
-                { key: "ranked" as const, label: "Dereceli" },
                 { key: "live" as const, label: `Canlı (${liveCount})` },
               ].map((f) => (
                 <button
@@ -169,7 +168,9 @@ export function LobbiesSubView({
                         {item.started && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-950/75 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                            Canlı{(item.spectatorCount ?? 0) > 0 ? ` · ${item.spectatorCount}` : ""}
+                            Canlı
+                            {"matchRound" in item && typeof item.matchRound === "number" ? ` · Tur ${item.matchRound}` : ""}
+                            {(item.spectatorCount ?? 0) > 0 ? ` · ${item.spectatorCount}` : ""}
                           </span>
                         )}
                       </div>
@@ -230,23 +231,22 @@ export function LobbiesSubView({
             <div>
               <span className="mb-1.5 block font-cinzel text-[11px] font-bold tracking-wider text-amber-300 uppercase">Mod</span>
               <div className="grid grid-cols-2 gap-1.5">
-                {[
-                  { id: "normal" as const, label: "Normal Sefer" },
-                  { id: "ranked" as const, label: "Dereceli" },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setCreateMode(m.id)}
-                    className={`press-feedback rounded-lg border py-2 text-xs font-semibold ${
-                      createMode === m.id
-                        ? "border-amber-400 bg-amber-950/60 text-amber-200"
-                        : "border-stone-800 bg-stone-900 text-stone-400"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => setCreateMode("normal")}
+                  className="press-feedback rounded-lg border border-amber-400 bg-amber-950/60 py-2 text-xs font-semibold text-amber-200"
+                >
+                  Normal Sefer
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="flex cursor-not-allowed items-center justify-center gap-1 rounded-lg border border-stone-800 bg-stone-900/70 py-2 text-xs font-semibold text-stone-500"
+                  title="Dereceli modu yakında açılacak"
+                >
+                  <Lock className="h-3 w-3" /> Dereceli (Yakında)
+                </button>
               </div>
             </div>
 

@@ -302,15 +302,12 @@ export function LobbyModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setRoomMode("ranked");
-                    setFillWithAi(false);
-                  }}
-                  className={`rounded border py-1.5 text-xs font-semibold ${
-                    roomMode === "ranked" ? "border-amber-400 bg-amber-500/20 text-gold" : "border-amber-500/25 bg-black/40 text-parchment/75"
-                  }`}
+                  disabled
+                  aria-disabled="true"
+                  className="cursor-not-allowed rounded border border-stone-800 bg-black/40 py-1.5 text-xs font-semibold text-stone-500"
+                  title="Dereceli modu yakında açılacak"
                 >
-                  Dereceli
+                  🔒 Dereceli (Yakında)
                 </button>
               </div>
 

@@ -9,7 +9,7 @@ import type { GameMode, PublicLobbySummary, RoomInfo } from "../multiplayer";
 import { AvatarPickerModal } from "./AvatarPickerModal";
 import { ModalShell, ProfileModal, SettingsModal } from "./home/HomeModals";
 import { LobbiesSubView } from "./home/LobbiesSubView";
-import { AiKurultaySubView, QuickMatchSubView, RankedSubView, ShopLockedContent } from "./home/ModeSubViews";
+import { AiKurultaySubView, QuickMatchSubView, ShopLockedContent } from "./home/ModeSubViews";
 import { WaitingRoomView } from "./home/WaitingRoomView";
 
 export type HomeTab = "lobbies" | "ranked" | "ai" | "shop";
@@ -95,11 +95,10 @@ export function HomeScreen({
   const stats = readLocalStats();
   const nameCheck = validatePlayerName(name);
   const myAvatar = getAvatarById(selectedAvatarId);
-  const rankedLobbies = publicLobbies.filter((r) => r.mode === "ranked");
 
   const openMode = (target: Exclude<HomeView, "hub">) => {
     setView(target);
-    if (target === "lobbies" || target === "ranked") onRefreshLobbies();
+    if (target === "lobbies") onRefreshLobbies();
   };
 
   return (
@@ -323,21 +322,22 @@ export function HomeScreen({
 
                 <button
                   type="button"
-                  onClick={() => openMode("ranked")}
-                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-stone-950/85 p-5 text-left backdrop-blur-md gilded-border"
+                  disabled
+                  aria-disabled="true"
+                  className="flex cursor-not-allowed flex-col justify-between gap-4 rounded-2xl border border-stone-800/80 bg-stone-950/65 p-5 text-left opacity-75 backdrop-blur-md"
                 >
                   <div className="flex w-full items-center justify-between">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-950/45 text-amber-300">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-700 bg-stone-900 text-stone-400">
                       <Trophy className="h-5 w-5" />
                     </div>
-                    <span className="rounded-full border border-amber-500/45 bg-amber-950/75 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
-                      {rankedLobbies.length} ODA
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-950/65 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                      <Lock className="h-2.5 w-2.5" /> YAKINDA
                     </span>
                   </div>
                   <div>
-                    <h3 className="font-cinzel text-base font-bold tracking-wider text-amber-100">Dereceli</h3>
+                    <h3 className="font-cinzel text-base font-bold tracking-wider text-stone-300">Dereceli</h3>
                     <p className="mt-1 text-xs leading-relaxed text-stone-400">
-                      Lig puanlı rekabetçi seferlerde gerçek Kağanlarla karşı karşıya gel.
+                      Dereceli sezon yakında açılıyor. Şimdilik kurulum ve eşleşme kapalıdır.
                     </p>
                   </div>
                 </button>
@@ -411,21 +411,6 @@ export function HomeScreen({
                   onJoinRoom={onJoinRoom}
                   onSpectateRoom={onSpectateRoom}
                   onCreateRoom={onCreateRoom}
-                />
-              )}
-
-              {view === "ranked" && (
-                <RankedSubView
-                  playerName={nameCheck.ok ? nameCheck.name : name}
-                  nameOk={nameCheck.ok}
-                  avatarId={selectedAvatarId}
-                  connecting={connecting}
-                  rankedLobbies={rankedLobbies}
-                  onRefreshLobbies={onRefreshLobbies}
-                  onJoinRoom={onJoinRoom}
-                  onSpectateRoom={onSpectateRoom}
-                  onCreateRoom={onCreateRoom}
-                  onQuickMatch={onQuickMatch}
                 />
               )}
 

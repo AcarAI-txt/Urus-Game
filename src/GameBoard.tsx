@@ -68,7 +68,11 @@ import { HomeScreen, type CapacityOption, type CreateRoomOptions } from "./compo
 import { LobbyModal } from "./components/LobbyModal";
 import { PlayerAvatar, PlayerSidebar } from "./components/PlayerSidebar";
 import { WarriorPawn } from "./components/WarriorPawn";
-import { refreshAmbientLobbies, type AmbientLobbyEntry } from "./ambientLobbies";
+import {
+  applyAmbientMatchStageSnapshot,
+  refreshAmbientLobbies,
+  type AmbientLobbyEntry,
+} from "./ambientLobbies";
 import { recordLocalCardPlay } from "./playerStats";
 import { Die, faceRotation } from "./Dice";
 import {
@@ -5189,6 +5193,7 @@ export function GameBoard() {
     activeMap?: Record<number, boolean>;
     aiMap?: Record<number, boolean>;
     initialLog?: string;
+    ambientLobby?: AmbientLobbyEntry;
   }) {
     timers.current.forEach(clearTimeout);
     timers.current = [];
@@ -5239,16 +5244,31 @@ export function GameBoard() {
 
     const firstTurn = [0, 1, 2, 3].find((s) => seatMap[s] !== false) ?? 0;
 
+    deckRef.current = buildDeck(1);
+    graveRef.current = [];
+
+    let initRound = 1;
+    let initBank = 3000;
+    let initTurn = firstTurn;
+    let initLogs: string[] = [opts?.initialLog ?? "Yeni sefer başlıyor."];
+
+    if (opts?.ambientLobby) {
+      const snap = applyAmbientMatchStageSnapshot(opts.ambientLobby, pFresh, oFresh, hFresh, deckRef.current);
+      initRound = snap.round;
+      initBank = snap.bankPool;
+      initTurn = snap.turn;
+      bankRef.current = initBank;
+      initLogs = [...snap.logs, opts?.initialLog ?? "Canlı maç izleniyor."];
+    }
+
     setPlayers(pFresh);
     setOwners(oFresh);
     setHoly(hFresh);
-    setBankPool(3000);
-    deckRef.current = buildDeck(1);
-    graveRef.current = [];
+    setBankPool(initBank);
     syncPiles();
     afterRef.current = "end";
-    setTurn(firstTurn);
-    setRound(1);
+    setTurn(initTurn);
+    setRound(initRound);
     setLastRollSum(0);
     setKorKinState(null);
     setKervanAmbushOwner(null);
@@ -5268,7 +5288,7 @@ export function GameBoard() {
     setDRolling(false);
     setHop(0);
     setTurnSeconds(TURN_TIME_SECONDS);
-    setLog([{ id: ++logId.current, text: opts?.initialLog ?? "Yeni sefer başlıyor." }]);
+    setLog(initLogs.map((text) => ({ id: ++logId.current, text })));
   }
 
   // ---------- Modal Yardımcıları ----------
@@ -9429,6 +9449,7 @@ export function GameBoard() {
       aiProfileIds,
       activeMap,
       aiMap,
+      ambientLobby: ambient,
       initialLog: `⚔️ Canlı Maç (#${ambient.code}) · ${rosterText}`,
     });
   }
