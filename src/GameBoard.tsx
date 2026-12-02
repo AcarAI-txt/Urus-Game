@@ -67,6 +67,7 @@ import { HandDock } from "./components/HandDock";
 import { HomeScreen, type CapacityOption, type CreateRoomOptions } from "./components/HomeScreen";
 import { LobbyModal } from "./components/LobbyModal";
 import { PlayerAvatar, PlayerSidebar } from "./components/PlayerSidebar";
+import { TutorialCoach } from "./components/TutorialCoach";
 import { WarriorPawn } from "./components/WarriorPawn";
 import {
   applyAmbientMatchStageSnapshot,
@@ -322,6 +323,7 @@ export function GameBoard() {
   }, [battleBanner?.id]);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [holyHudOpen, setHolyHudOpen] = useState(false);
+  const [tutorialStep, setTutorialStep] = useState<number | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [iosFsHint, setIosFsHint] = useState(false);
 
@@ -5194,6 +5196,9 @@ export function GameBoard() {
     aiMap?: Record<number, boolean>;
     initialLog?: string;
     ambientLobby?: AmbientLobbyEntry;
+    tutorialHand?: string[];
+    tutorialStartTurn?: number;
+    tutorialSetup?: boolean;
   }) {
     timers.current.forEach(clearTimeout);
     timers.current = [];
@@ -5259,6 +5264,17 @@ export function GameBoard() {
       initTurn = snap.turn;
       bankRef.current = initBank;
       initLogs = [...snap.logs, opts?.initialLog ?? "Canlı maç izleniyor."];
+    } else if (opts?.tutorialHand && typeof opts.tutorialStartTurn === "number") {
+      const targetP = pFresh[opts.tutorialStartTurn];
+      if (targetP) {
+        targetP.hand = [...opts.tutorialHand];
+      }
+      if (opts.tutorialSetup) {
+        const normalPool = cityIds.filter((id) => !hFresh.includes(id));
+        if (normalPool[0] !== undefined) oFresh[normalPool[0]].owner = 0;
+        if (normalPool[1] !== undefined) oFresh[normalPool[1]].owner = opts.tutorialStartTurn;
+      }
+      initTurn = opts.tutorialStartTurn;
     }
 
     setPlayers(pFresh);
@@ -8978,6 +8994,7 @@ export function GameBoard() {
   const isTurnTimerPaused =
     showHome ||
     lobbyOpen ||
+    tutorialStep !== null ||
     winner !== null ||
     Boolean(aiPlayers[turn]) ||
     phase === "rolling" ||
@@ -9530,6 +9547,7 @@ export function GameBoard() {
 
   function handleReturnHome() {
     setAmbientRoomCode(null);
+    setTutorialStep(null);
     if (mpRole === "spectator") {
       intentionalLeaveRef.current = true;
       clearMpSession();
@@ -9553,7 +9571,57 @@ export function GameBoard() {
     setShowHome(true);
   }
 
+  function handleStartTutorial(playerName: string, avatarId?: string) {
+    const chosenAvatar = avatarId ?? preferredAvatarId;
+    setAmbientRoomCode(null);
+    intentionalLeaveRef.current = true;
+    clearMpSession();
+    persistPreferredName(playerName);
+    if (avatarId) handleChangeAvatar(avatarId);
+    if (roomInfo) handleLeaveRoom();
+    setMpRole("solo");
+    setMpSeat(3);
+    setGameMode("normal");
+    setLobbyOpen(false);
+    setShowHome(false);
+    setTutorialStep(0);
+
+    newGame({
+      names: {
+        0: "Börü Han (Eğitmen)",
+        1: "Tomris Hatun",
+        2: "Alp Er Tunga",
+        3: playerName,
+        4: "Mete Han",
+      },
+      avatarIds: {
+        0: "boru-han",
+        1: "tomris-hatun",
+        2: "alp-er-tunga",
+        3: chosenAvatar,
+        4: "mete-han",
+      },
+      aiProfileIds: {
+        0: "boru-han",
+        3: chosenAvatar,
+      },
+      activeMap: { 0: true, 1: false, 2: false, 3: true, 4: false },
+      aiMap: { 0: true, 1: false, 2: false, 3: false, 4: false },
+      tutorialHand: [
+        "akin-kusatma-kuleleri",
+        "zar-ak-ana",
+        "eko-kahraman",
+        "iptal-red",
+        "iptal-gok-demir",
+      ],
+      tutorialStartTurn: 3,
+      tutorialSetup: true,
+      initialLog: `🎓 Öğretici Seferi başladı! Hedef: 4 Kutsal Şehri fethetmek. Kartlarını inceleyebilir veya ZAR ATabilirsin.`,
+    });
+  }
+
   function handleStartAiSolo(playerName: string, selectedAiIds?: string[], avatarId?: string) {
+    setTutorialStep(null);
     setAmbientRoomCode(null);
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = true;
@@ -12586,7 +12654,17 @@ export function GameBoard() {
           onStartMultiplayer={handleStartMultiplayer}
           onLeaveRoom={handleLeaveRoom}
           onStartAiSolo={handleStartAiSolo}
+          onStartTutorial={handleStartTutorial}
           onOpenCatalog={() => setLocalOverlay("catalog")}
+        />
+      )}
+
+      {!showHome && tutorialStep !== null && (
+        <TutorialCoach
+          step={tutorialStep}
+          onStepChange={(next) => setTutorialStep(next)}
+          onExitToMenu={handleReturnHome}
+          onFinishContinue={() => setTutorialStep(null)}
         />
       )}
 

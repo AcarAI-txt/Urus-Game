@@ -96,15 +96,17 @@ async function relayFeedbackEmail({ senderName, category, message, contact }) {
   try {
     const r = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(FEEDBACK_TARGET_EMAIL)}`, {
       method: "POST",
+      signal: AbortSignal.timeout(12000),
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
         Origin: "https://urustr.com",
         Referer: "https://urustr.com/",
+        "User-Agent": "Mozilla/5.0 (compatible; UrusGame/1.0; +https://urustr.com)",
       },
       body: JSON.stringify({
         name: cleanName,
-        email: cleanContact || "noreply@urustr.com",
+        email: cleanContact || FEEDBACK_TARGET_EMAIL,
         _subject: subject,
         category: cleanCat,
         message: fullBody,
@@ -112,6 +114,7 @@ async function relayFeedbackEmail({ senderName, category, message, contact }) {
       }),
     });
     const data = await r.json().catch(() => ({}));
+    console.info("[FEEDBACK] FormSubmit result:", r.status, JSON.stringify(data));
     if (r.ok && (data.success === "true" || data.success === true)) {
       return { relayed: true, provider: "formsubmit" };
     }
@@ -655,14 +658,19 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       lastFeedbackByIp.set(ip, now);
-      const relay = await relayFeedbackEmail({
+      // Hızlı yanıt ver (dış SMTP/FormSubmit gecikmesi arayüzü kilitlemesin)
+      const relayPromise = relayFeedbackEmail({
         senderName: body?.senderName,
         category: body?.category,
         message: msg,
         contact: body?.contact,
       });
+      const fastResult = await Promise.race([
+        relayPromise,
+        new Promise((resolve) => setTimeout(() => resolve({ pending: true }), 1800)),
+      ]);
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ ok: true, ...relay }));
+      res.end(JSON.stringify({ ok: true, ...fastResult }));
     } catch {
       res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ ok: false, error: "Geçersiz geri bildirim verisi." }));

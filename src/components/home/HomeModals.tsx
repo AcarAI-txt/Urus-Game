@@ -317,6 +317,7 @@ export function FeedbackModal({
       const endpoint = resolveFeedbackEndpoint(wsUrl);
       const res = await fetch(endpoint, {
         method: "POST",
+        signal: AbortSignal.timeout(7000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           senderName: senderName.trim() || "İsimsiz Kağan",
@@ -328,6 +329,7 @@ export function FeedbackModal({
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         relayed?: boolean;
+        pending?: boolean;
         needsActivation?: boolean;
         error?: string;
       };
@@ -344,7 +346,7 @@ export function FeedbackModal({
         });
       } else {
         setMessage("");
-        setStatusMsg({ ok: true, text: "Mesajınız başarıyla alındı ve kaydedildi. Teşekkürler!" });
+        setStatusMsg({ ok: true, text: "Geri bildiriminiz sunucuya kaydedildi ve urusmail9@gmail.com yönlendirmesi başlatıldı. Teşekkürler!" });
       }
     } catch {
       setStatusMsg({ ok: false, text: "Sunucuya ulaşılamadı. Aşağıdaki doğrudan e-posta bağlantısını kullanabilirsiniz." });

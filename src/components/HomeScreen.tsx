@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Layers, Lock, LogOut, MessageSquarePlus, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, Bot, GraduationCap, Layers, Lock, LogOut, MessageSquarePlus, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
 import { AI_ROSTER } from "../aiEngine";
 import { getAvatarById } from "../avatarsData";
 import { validatePlayerName } from "../nameFilter";
@@ -47,6 +47,7 @@ interface HomeScreenProps {
   onStartMultiplayer: () => void;
   onLeaveRoom: () => void;
   onStartAiSolo: (playerName: string, selectedAiIds?: string[], avatarId?: string) => void;
+  onStartTutorial?: (playerName: string, avatarId?: string) => void;
   onOpenCatalog?: () => void;
 }
 
@@ -82,6 +83,7 @@ export function HomeScreen({
   onStartMultiplayer,
   onLeaveRoom,
   onStartAiSolo,
+  onStartTutorial,
   onOpenCatalog,
 }: HomeScreenProps) {
   const [view, setView] = useState<HomeView>("hub");
@@ -306,6 +308,19 @@ export function HomeScreen({
                 <p className="mt-1 text-xs text-stone-400 sm:text-sm">
                   4 Kutsal Şehri fetheden Bozkırın tek hâkimi olur.
                 </p>
+                {onStartTutorial && (
+                  <div className="mt-3 flex justify-center">
+                    <button
+                      type="button"
+                      disabled={!nameCheck.ok}
+                      onClick={() => nameCheck.ok && onStartTutorial(nameCheck.name, selectedAvatarId)}
+                      className="press-feedback inline-flex items-center gap-2 rounded-full border border-amber-400/55 bg-amber-950/55 px-4 py-2 font-cinzel text-xs font-bold tracking-wider text-amber-200 shadow-lg hover:border-amber-300 hover:bg-amber-900/65 disabled:opacity-45"
+                    >
+                      <GraduationCap className="h-4 w-4 text-amber-300" />
+                      ÖĞRETİCİYİ OYNA (REHBERLİ EĞİTİM)
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* 4 TEMEL OYUN MODU KARTI */}
