@@ -65,43 +65,74 @@ const BANNED_EXACT_WORDS = [
 
 const DEFAULT_AI_NAMES = ["Börü Han", "Tomris Hatun", "Alp Er Tunga", "Bilge Kağan", "Mete Han"];
 const AI_CANDIDATE_POOL = [
-  { id: "boru-han", name: "Börü Han" },
-  { id: "tomris-hatun", name: "Tomris Hatun" },
-  { id: "alp-er-tunga", name: "Alp Er Tunga" },
-  { id: "bilge-kagan", name: "Bilge Kağan" },
-  { id: "mete-han", name: "Mete Han" },
-  { id: "kursad", name: "Kürşad" },
-  { id: "atilla-han", name: "Atilla Han" },
-  { id: "timur-han", name: "Emir Timur" },
-  { id: "sultan-alparslan", name: "Sultan Alparslan" },
-  { id: "oruc-reis", name: "Oruç Reis" },
-  { id: "deli-dumrul", name: "Deli Dumrul" },
-  { id: "balamir-han", name: "Balamir Han" },
-  { id: "vezir-tonyukuk", name: "Vezir Tonyukuk" },
-  { id: "nizamulmulk", name: "Nizamülmülk" },
-  { id: "fatih-sultan-mehmed", name: "Fatih Sultan Mehmed" },
-  { id: "yildirim-bayezid", name: "Yıldırım Bayezid" },
-  { id: "piri-reis", name: "Piri Reis" },
-  { id: "tugrul-bey", name: "Tuğrul Bey" },
-  { id: "teoman-han", name: "Teoman Han" },
-  { id: "enver-pasa", name: "Enver Paşa" },
-  { id: "yavuz-sultan-selim", name: "Yavuz Sultan Selim" },
-  { id: "hukumdar-su", name: "Hükümdar Şu" },
-  { id: "gun-han", name: "Gün Han" },
-  { id: "caka-bey", name: "Çaka Bey" },
-  { id: "tarkan", name: "Tarkan" },
-  { id: "salur-kazan", name: "Salur Kazan" },
-  { id: "bumin-kagan", name: "Bumin Kağan" },
-  { id: "kanuni-sultan-suleyman", name: "Kanuni S. Süleyman" },
-  { id: "alpamis", name: "Alpâmış Han" },
-  { id: "bamsi-beyrek", name: "Bamsı Beyrek" },
-  { id: "sultan-baybars", name: "Sultan Baybars" },
-  { id: "barbaros-hayreddin", name: "Barbaros Hayreddin" },
-  { id: "kilic-arslan", name: "II. Kılıç Arslan" },
-  { id: "osman-gazi", name: "Osman Gazi" },
-  { id: "mimar-sinan", name: "Mimar Sinan" },
-  { id: "seyit-onbasi", name: "Seyit Onbaşı" },
+  { id: "boru-han", name: "Börü Han", badge: "Çok Saldırgan" },
+  { id: "tomris-hatun", name: "Tomris Hatun", badge: "Savunma Hakimi" },
+  { id: "alp-er-tunga", name: "Alp Er Tunga", badge: "Makyevelist" },
+  { id: "bilge-kagan", name: "Bilge Kağan", badge: "Üstün Stratejist" },
+  { id: "mete-han", name: "Mete Han", badge: "Tekde Bitirici" },
+  { id: "kursad", name: "Kürşad", badge: "Çok Saldırgan" },
+  { id: "atilla-han", name: "Atilla Han", badge: "Çok Saldırgan" },
+  { id: "timur-han", name: "Emir Timur", badge: "Çok Saldırgan" },
+  { id: "sultan-alparslan", name: "Sultan Alparslan", badge: "Çok Saldırgan" },
+  { id: "oruc-reis", name: "Oruç Reis", badge: "Çok Saldırgan" },
+  { id: "deli-dumrul", name: "Deli Dumrul", badge: "Gözü Kara" },
+  { id: "balamir-han", name: "Balamir Han", badge: "İflas Avcısı" },
+  { id: "vezir-tonyukuk", name: "Vezir Tonyukuk", badge: "Makyevelist" },
+  { id: "nizamulmulk", name: "Nizamülmülk", badge: "Makyevelist" },
+  { id: "fatih-sultan-mehmed", name: "Fatih Sultan Mehmed", badge: "Makyevelist" },
+  { id: "yildirim-bayezid", name: "Yıldırım Bayezid", badge: "Makyevelist" },
+  { id: "piri-reis", name: "Piri Reis", badge: "Oyun Uzatıcı" },
+  { id: "tugrul-bey", name: "Tuğrul Bey", badge: "Oyun Uzatıcı" },
+  { id: "teoman-han", name: "Teoman Han", badge: "Oyun Uzatıcı" },
+  { id: "enver-pasa", name: "Enver Paşa", badge: "Oyun Uzatıcı" },
+  { id: "yavuz-sultan-selim", name: "Yavuz Sultan Selim", badge: "İflas Avcısı" },
+  { id: "hukumdar-su", name: "Hükümdar Şu", badge: "İflas Avcısı" },
+  { id: "gun-han", name: "Gün Han", badge: "İflas Avcısı" },
+  { id: "caka-bey", name: "Çaka Bey", badge: "Acemi" },
+  { id: "tarkan", name: "Tarkan", badge: "Acemi" },
+  { id: "salur-kazan", name: "Salur Kazan", badge: "Acemi" },
+  { id: "bumin-kagan", name: "Bumin Kağan", badge: "Acemi" },
+  { id: "kanuni-sultan-suleyman", name: "Kanuni S. Süleyman", badge: "Tekde Bitirici" },
+  { id: "alpamis", name: "Alpâmış Han", badge: "Tekde Bitirici" },
+  { id: "bamsi-beyrek", name: "Bamsı Beyrek", badge: "Tekde Bitirici" },
+  { id: "sultan-baybars", name: "Sultan Baybars", badge: "Üstün Stratejist" },
+  { id: "barbaros-hayreddin", name: "Barbaros Hayreddin", badge: "Üstün Stratejist" },
+  { id: "kilic-arslan", name: "II. Kılıç Arslan", badge: "Üstün Stratejist" },
+  { id: "osman-gazi", name: "Osman Gazi", badge: "Savunma Hakimi" },
+  { id: "mimar-sinan", name: "Mimar Sinan", badge: "Savunma Hakimi" },
+  { id: "seyit-onbasi", name: "Seyit Onbaşı", badge: "Savunma Hakimi" },
 ];
+
+function assignRoomAiPresets(room, forceReshuffle = false) {
+  const takenNames = new Set(
+    room.seats
+      .filter((s) => (s.ws || s.token) && s.name)
+      .map((s) => String(s.name).trim().toLowerCase()),
+  );
+  const pool = [...AI_CANDIDATE_POOL].sort(() => Math.random() - 0.5);
+  const usedIds = new Set();
+  const keptSeats = new Set();
+  if (!forceReshuffle) {
+    for (const s of room.seats) {
+      if (!s.ws && !s.token && s.aiPreset && !usedIds.has(s.aiPreset.id) && !takenNames.has(s.aiPreset.name.toLowerCase())) {
+        usedIds.add(s.aiPreset.id);
+        takenNames.add(s.aiPreset.name.toLowerCase());
+        keptSeats.add(s.seat);
+      }
+    }
+  }
+  for (const s of room.seats) {
+    if (s.ws || s.token) continue;
+    if (keptSeats.has(s.seat)) continue;
+    const pick =
+      pool.find((c) => !usedIds.has(c.id) && !takenNames.has(c.name.toLowerCase())) ??
+      pool.find((c) => !usedIds.has(c.id)) ??
+      pool[s.seat % pool.length];
+    s.aiPreset = pick;
+    usedIds.add(pick.id);
+    takenNames.add(pick.name.toLowerCase());
+  }
+}
 
 function normalizeForProfanity(raw, collapseRepeats) {
   const lowered = String(raw).toLocaleLowerCase("tr-TR");
@@ -193,13 +224,20 @@ function publicRoomState(room) {
       fillWithAi: room.fillWithAi,
       maxPlayers: room.maxPlayers,
       started: room.started,
-      seats: room.seats.slice(0, room.maxPlayers).map((s) => ({
-        seat: s.seat,
-        name: s.name,
-        avatarId: s.avatarId,
-        occupied: Boolean(s.ws) || Boolean(s.token),
-        online: Boolean(s.ws),
-      })),
+      seats: room.seats.slice(0, room.maxPlayers).map((s) => {
+        const occupied = Boolean(s.ws) || Boolean(s.token);
+        return {
+          seat: s.seat,
+          name: s.name,
+          avatarId: s.avatarId,
+          aiName: !occupied && room.fillWithAi ? s.aiPreset?.name : undefined,
+          aiAvatarId: !occupied && room.fillWithAi ? s.aiPreset?.id : undefined,
+          aiProfileId: !occupied && room.fillWithAi ? s.aiPreset?.id : undefined,
+          aiBadge: !occupied && room.fillWithAi ? s.aiPreset?.badge : undefined,
+          occupied,
+          online: Boolean(s.ws),
+        };
+      }),
     },
   };
 }
@@ -560,6 +598,7 @@ function createRoomForSocket(ws, playerName, options = {}) {
     seats,
   };
   rooms.set(code, room);
+  assignRoomAiPresets(room, true);
   ws.roomCode = code;
   ws.seat = 0;
 
@@ -594,6 +633,7 @@ function joinRoomForSocket(ws, room, playerName, avatarId) {
   freeSeat.name = playerName;
   freeSeat.avatarId = typeof avatarId === "string" ? avatarId : undefined;
   freeSeat.token = guestToken;
+  assignRoomAiPresets(room, false);
   ws.roomCode = room.code;
   ws.seat = freeSeat.seat;
 
@@ -762,6 +802,14 @@ wss.on("connection", (ws) => {
       return;
     }
 
+    if (data.type === "SHUFFLE_AI") {
+      const room = rooms.get(ws.roomCode);
+      if (!room || ws.seat !== room.hostSeat || room.started) return;
+      assignRoomAiPresets(room, true);
+      broadcastRoom(room);
+      return;
+    }
+
     if (data.type === "START_GAME") {
       const room = rooms.get(ws.roomCode);
       if (!room || ws.seat !== room.hostSeat) return;
@@ -773,26 +821,12 @@ wss.on("connection", (ws) => {
       }
 
       room.started = true;
-      const usedNames = new Set(
-        room.seats
-          .filter((s) => s.seat < room.maxPlayers && Boolean(s.ws || s.token) && s.name)
-          .map((s) => String(s.name).trim().toLowerCase()),
-      );
-      const shuffledAi = [...AI_CANDIDATE_POOL].sort(() => Math.random() - 0.5);
-      const pickUniqueAi = (seatIdx) => {
-        const picked = shuffledAi.find((c) => !usedNames.has(c.name.toLowerCase()));
-        if (picked) {
-          usedNames.add(picked.name.toLowerCase());
-          return picked;
-        }
-        const preferred = DEFAULT_AI_NAMES[seatIdx] ?? `Kağan ${seatIdx + 1}`;
-        return { id: "boru-han", name: preferred };
-      };
+      assignRoomAiPresets(room, false);
       const roster = room.seats.map((s) => {
         const inRoom = s.seat < room.maxPlayers;
         const isHuman = inRoom && Boolean(s.ws || s.token);
         const shouldFillAi = inRoom && !isHuman && room.fillWithAi;
-        const aiPick = shouldFillAi ? pickUniqueAi(s.seat) : null;
+        const aiPick = shouldFillAi ? s.aiPreset : null;
         return {
           seat: s.seat,
           name: isHuman && s.name ? s.name : (aiPick?.name ?? DEFAULT_AI_NAMES[s.seat] ?? `Kağan ${s.seat + 1}`),

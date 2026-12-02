@@ -64,6 +64,7 @@ interface HomeScreenProps {
   onSpectateRoom?: (code: string) => void;
   onQuickMatch: (playerName: string, mode: GameMode, maxPlayers?: CapacityOption, avatarId?: string) => void;
   onToggleAiFill: (fillWithAi: boolean) => void;
+  onShuffleRoomAi?: () => void;
   onStartMultiplayer: () => void;
   onLeaveRoom: () => void;
   onStartAiSolo: (playerName: string, selectedAiIds?: string[], avatarId?: string) => void;
@@ -144,6 +145,7 @@ export function HomeScreen({
   onSpectateRoom,
   onQuickMatch,
   onToggleAiFill,
+  onShuffleRoomAi,
   onStartMultiplayer,
   onLeaveRoom,
   onStartAiSolo,
@@ -602,16 +604,16 @@ export function HomeScreen({
                   const label = s.occupied
                     ? s.name
                     : willBeAi
-                      ? `${SEAT_AI_DEFAULTS[s.seat]} (Tengri YZ)`
+                      ? `${s.aiName ?? SEAT_AI_DEFAULTS[s.seat]} (Tengri YZ)`
                       : "Kağan Bekleniyor...";
-                  const seatAv = s.occupied ? getSeatAvatar(s.seat, s.avatarId) : getSeatAvatar(s.seat);
+                  const seatAv = s.occupied ? getSeatAvatar(s.seat, s.avatarId) : getSeatAvatar(s.seat, s.aiAvatarId);
                   return (
                     <div
                       key={s.seat}
                       className={`flex items-center gap-3 rounded-lg border px-3.5 py-2.5 ${
                         s.occupied
                           ? "border-amber-500/50 bg-stone-900/90"
-                          : "border-stone-800 bg-stone-950/75 opacity-80"
+                          : "border-stone-800 bg-stone-950/75 opacity-90"
                       }`}
                     >
                       <img
@@ -626,7 +628,11 @@ export function HomeScreen({
                           {isMe && <span className="font-bold text-emerald-400">SEN</span>}
                           {isRoomHost && <span className="text-amber-300">· Oda Kurucusu</span>}
                           {s.occupied && s.online === false && <span className="text-amber-300">· Bağlanıyor (2 dk)</span>}
-                          {willBeAi && <span className="text-cyan-300">Otomatik YZ</span>}
+                          {willBeAi && (
+                            <span className="rounded border border-cyan-500/45 bg-cyan-950/60 px-1.5 py-0.2 text-[10px] font-semibold text-cyan-200">
+                              {s.aiBadge ?? "Otomatik YZ"}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -635,15 +641,26 @@ export function HomeScreen({
               </div>
 
               {isHost && (
-                <label className="flex cursor-pointer items-center gap-2.5 rounded border border-amber-900/40 bg-stone-900/60 px-3 py-2 text-xs text-stone-300">
-                  <input
-                    type="checkbox"
-                    checked={room.fillWithAi}
-                    onChange={(e) => onToggleAiFill(e.target.checked)}
-                    className="h-4 w-4 rounded border-amber-600/60 bg-stone-900 text-amber-600 focus:ring-0"
-                  />
-                  Boş Kalan Koltukları Tengri Yapay Zekası Doldursun ({maxSeatsInRoom} Kişiye Tamamla)
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-900/40 bg-stone-900/60 px-3 py-2 text-xs text-stone-300">
+                  <label className="flex cursor-pointer items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={room.fillWithAi}
+                      onChange={(e) => onToggleAiFill(e.target.checked)}
+                      className="h-4 w-4 rounded border-amber-600/60 bg-stone-900 text-amber-600 focus:ring-0"
+                    />
+                    Boş Kalan Koltukları Tengri Yapay Zekası Doldursun ({maxSeatsInRoom} Kişiye Tamamla)
+                  </label>
+                  {room.fillWithAi && onShuffleRoomAi && (
+                    <button
+                      type="button"
+                      onClick={onShuffleRoomAi}
+                      className="flex items-center gap-1.5 rounded border border-cyan-500/50 bg-cyan-950/55 px-2.5 py-1 font-cinzel text-[11px] font-bold text-cyan-200 hover:bg-cyan-900/65"
+                    >
+                      <Dices className="h-3.5 w-3.5" /> YZ Rakipleri Değiştir
+                    </button>
+                  )}
+                </div>
               )}
 
               <div className="flex flex-wrap gap-3">

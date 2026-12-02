@@ -9349,6 +9349,12 @@ export function GameBoard() {
     }
   }
 
+  function handleShuffleRoomAi() {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: "SHUFFLE_AI" }));
+    }
+  }
+
   function handleStartMultiplayer() {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: "START_GAME" }));
@@ -12113,6 +12119,7 @@ export function GameBoard() {
           onSpectateRoom={handleSpectateRoom}
           onQuickMatch={handleQuickMatch}
           onToggleAiFill={handleToggleAiFill}
+          onShuffleRoomAi={handleShuffleRoomAi}
           onStartMultiplayer={handleStartMultiplayer}
           onLeaveRoom={handleLeaveRoom}
           onStartAiSolo={handleStartAiSolo}
@@ -12139,6 +12146,7 @@ export function GameBoard() {
           onJoinRoom={handleJoinRoom}
           onSpectateRoom={handleSpectateRoom}
           onToggleAiFill={handleToggleAiFill}
+          onShuffleRoomAi={handleShuffleRoomAi}
           onStartMultiplayer={handleStartMultiplayer}
           onLeaveRoom={handleLeaveRoom}
           onStartAiSolo={handleStartAiSolo}

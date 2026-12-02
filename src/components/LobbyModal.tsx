@@ -25,6 +25,7 @@ interface LobbyModalProps {
   onJoinRoom: (code: string, playerName: string, avatarId?: string) => void;
   onSpectateRoom?: (code: string) => void;
   onToggleAiFill: (fillWithAi: boolean) => void;
+  onShuffleRoomAi?: () => void;
   onStartMultiplayer: () => void;
   onLeaveRoom: () => void;
   onStartAiSolo: (playerName: string, selectedAiIds?: string[], avatarId?: string) => void;
@@ -60,6 +61,7 @@ export function LobbyModal({
   onJoinRoom,
   onSpectateRoom,
   onToggleAiFill,
+  onShuffleRoomAi,
   onStartMultiplayer,
   onLeaveRoom,
   onStartAiSolo,
@@ -440,7 +442,7 @@ export function LobbyModal({
                 const label = s.occupied
                   ? s.name
                   : willBeAi
-                    ? `${SEAT_AI_DEFAULTS[s.seat]} (YZ)`
+                    ? `${s.aiName ?? SEAT_AI_DEFAULTS[s.seat]} (YZ)`
                     : "Oyuncu Bekleniyor...";
                 return (
                   <div
@@ -448,7 +450,7 @@ export function LobbyModal({
                     className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 ${
                       s.occupied
                         ? "border-amber-400/60 bg-black/55"
-                        : "border-amber-500/20 bg-black/30 opacity-80"
+                        : "border-amber-500/20 bg-black/30 opacity-90"
                     }`}
                   >
                     <span
@@ -461,7 +463,7 @@ export function LobbyModal({
                         {isMe && <span className="font-semibold text-emerald-300">SEN</span>}
                         {isRoomHost && <span className="text-gold">· Oda Kurucusu</span>}
                         {s.occupied && s.online === false && <span className="text-amber-300">· Bağlanıyor (2 dk)</span>}
-                        {willBeAi && <span className="text-sky-300">Otomatik YZ</span>}
+                        {willBeAi && <span className="text-sky-300">{s.aiBadge ?? "Otomatik YZ"}</span>}
                       </div>
                     </div>
                   </div>
@@ -470,15 +472,26 @@ export function LobbyModal({
             </div>
 
             {isHost && (
-              <label className="flex cursor-pointer items-center gap-2 rounded border border-amber-500/20 bg-black/35 px-2.5 py-2 text-xs text-parchment/90">
-                <input
-                  type="checkbox"
-                  checked={room.fillWithAi}
-                  onChange={(e) => onToggleAiFill(e.target.checked)}
-                  className="h-4 w-4 accent-amber-500"
-                />
-                Boş koltukları Yapay Zeka doldursun
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/20 bg-black/35 px-2.5 py-2 text-xs text-parchment/90">
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={room.fillWithAi}
+                    onChange={(e) => onToggleAiFill(e.target.checked)}
+                    className="h-4 w-4 accent-amber-500"
+                  />
+                  Boş koltukları Yapay Zeka doldursun
+                </label>
+                {room.fillWithAi && onShuffleRoomAi && (
+                  <button
+                    type="button"
+                    onClick={onShuffleRoomAi}
+                    className="btn-rune px-2 py-1 text-[0.65rem]"
+                  >
+                    <Dices className="h-3.5 w-3.5" /> YZ Değiştir
+                  </button>
+                )}
+              </div>
             )}
 
             <div className="flex flex-wrap gap-2">
