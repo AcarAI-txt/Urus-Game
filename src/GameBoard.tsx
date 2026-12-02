@@ -1502,7 +1502,7 @@ export function GameBoard() {
     if (card.id === "tepki-bayulgen-merhameti") return ps[pi].debts.length > 0 || ps[pi].soldiers < 400;
     if (card.id === "tepki-salgin-2") return cityIds.some((id) => own[id].vebaTurns > 0);
     if (card.id === "kendi-kan-davasi") return ps.filter((p) => p.id !== pi && activeSeats[p.id] !== false).length >= 2;
-    if (card.id === "kendi-ulak" || card.id === "yeni-ragnar-lothbrok" || card.id === "tepki-yel-ana-nefesi") return true;
+    if (card.id === "kendi-ulak" || card.id === "yeni-ragnar-lothbrok") return true;
     if (card.id === "tepki-ganimet-paylasimi") {
       return (
         lastWonAkin !== null &&
@@ -4914,7 +4914,46 @@ export function GameBoard() {
           if (winnerRef.current !== null || activeSeatsRef.current[cfg.atk] === false) return;
           finishAfterPenalty();
         } else {
-          chargeWithSahteFerman(cfg.atk, cfg.def, penaltyTotal, "Akın cezası", finishAfterPenalty);
+          chargeWithSahteFerman(cfg.atk, cfg.def, penaltyTotal, "Akın cezası", () => {
+            if (winnerRef.current !== null || activeSeatsRef.current[cfg.atk] === false) return;
+            if (playersRef.current[cfg.atk].hand.includes("tepki-yel-ana-nefesi")) {
+              askOptionalCard(
+                cfg.atk,
+                "tepki-yel-ana-nefesi",
+                "Yel Ana'nın Nefesi",
+                `Akını kaybedip ${playersRef.current[cfg.def].name}'e akın cezası ödedin! Kartı oynayıp ${playersRef.current[cfg.def].name}'i en yakın Akın meydanına fırlatmak ister misin?`,
+                (useIt) => {
+                  if (useIt) {
+                    const yIdx = playersRef.current[cfg.atk].hand.indexOf("tepki-yel-ana-nefesi");
+                    if (yIdx !== -1) {
+                      playWithReaction(
+                        cfg.atk,
+                        yIdx,
+                        () => {
+                          const akinSquares = boardData.filter((s) => s.type === "akin").map((s) => s.id);
+                          const pos = playersRef.current[cfg.def].position;
+                          const nearestAkin = akinSquares.reduce((best, sq) =>
+                            squareDistance(pos, sq) < squareDistance(pos, best) ? sq : best,
+                          );
+                          updatePlayers((ps) => ps.map((p, i) => (i === cfg.def ? { ...p, position: nearestAkin } : p)));
+                          setHop((h) => h + 1);
+                          addLog(
+                            `🌪️ Yel Ana'nın Nefesi! ${playersRef.current[cfg.def].name} ${boardData[nearestAkin].name} meydanına fırlatıldı!`,
+                          );
+                          finishAfterPenalty();
+                        },
+                        finishAfterPenalty,
+                      );
+                      return;
+                    }
+                  }
+                  finishAfterPenalty();
+                },
+              );
+              return;
+            }
+            finishAfterPenalty();
+          });
         }
         return;
       }
@@ -9713,6 +9752,11 @@ export function GameBoard() {
   }
 
   function handleReturnHome() {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setWinner(null);
+    setModal(null);
+    setPhase("roll");
     setAmbientRoomCode(null);
     setQuickMaskedSeats({});
     setTutorialStep(null);
