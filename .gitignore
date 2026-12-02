@@ -1,0 +1,7 @@
+node_modules/
+dist/
+android/
+.vite/
+*.tsbuildinfo
+.env
+.env.local

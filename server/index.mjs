@@ -1,0 +1,776 @@
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import { WebSocketServer } from "ws";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.resolve(__dirname, "..", "dist");
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+};
+
+const PORT = Number(process.env.PORT || 3001);
+const DISCONNECT_GRACE_MS = 2 * 60 * 1000; // 2 dakika baglanti bekleme suresi
+const EMPTY_STARTED_ROOM_TTL_MS = 15 * 60 * 1000; // Tum oyuncular cikarsa baslamis oda 15 dk saklanir
+
+const CHAR_MAP = {
+  ç: "c",
+  ğ: "g",
+  ı: "i",
+  i: "i",
+  î: "i",
+  ï: "i",
+  ö: "o",
+  ş: "s",
+  ü: "u",
+  "0": "o",
+  "1": "i",
+  "3": "e",
+  "4": "a",
+  "5": "s",
+  "7": "t",
+  "@": "a",
+  "$": "s",
+  "!": "i",
+};
+
+const BANNED_SUBSTRINGS = [
+  "seks", "sex", "porno", "porn", "erotik", "erotic", "masturb", "orgazm", "orgasm",
+  "orospu", "orosbu", "oruspu", "siktir", "sikis", "siker", "sikim", "yarrak", "yarak",
+  "amcik", "amcig", "amini", "amq", "amk", "tassak", "tasak", "pezevenk", "pezewenk",
+  "kahpe", "kaltak", "surtuk", "fahise", "kerhane", "gavat", "yavsak", "ibne", "ipne",
+  "pust", "piclik", "gotveren", "gotluk", "memesi", "sakso", "oral", "anal", "fetis",
+  "fetish", "hentai", "nude", "nudist", "fuck", "fuk", "shit", "bitch", "whore", "slut",
+  "pussy", "dick", "cock", "penis", "vajina", "vagina", "clit", "boob", "tits", "titty",
+  "milf", "dildo", "escort", "eskort", "jigolo", "cuck", "nigger", "nigga", "faggot",
+];
+
+const BANNED_EXACT_WORDS = [
+  "am", "aq", "oc", "oç", "pic", "got", "sik", "dol", "meme", "pipi",
+  "mal", "salak", "aptal", "gerizekali", "ass", "cum", "jizz", "thot", "hoe", "gay",
+];
+
+const DEFAULT_AI_NAMES = ["Börü Han", "Tomris Hatun", "Alp Er Tunga", "Bilge Kağan", "Mete Han"];
+
+function normalizeForProfanity(raw, collapseRepeats) {
+  const lowered = String(raw).toLocaleLowerCase("tr-TR");
+  let mapped = "";
+  for (const ch of lowered) mapped += CHAR_MAP[ch] ?? ch;
+  const lettersOnly = mapped.replace(/[^a-z]/g, "");
+  return collapseRepeats ? lettersOnly.replace(/(.)\1+/g, "$1") : lettersOnly;
+}
+
+function tokenizeWords(raw) {
+  const lowered = String(raw).toLocaleLowerCase("tr-TR");
+  let mapped = "";
+  for (const ch of lowered) mapped += CHAR_MAP[ch] ?? ch;
+  return mapped.split(/[^a-z]+/).map((w) => w.trim()).filter(Boolean);
+}
+
+function validatePlayerName(rawName) {
+  const cleaned = String(rawName ?? "").trim().replace(/\s+/g, " ");
+  if (cleaned.length < 2) return { ok: false, error: "İsim en az 2 karakter olmalıdır." };
+  if (cleaned.length > 18) return { ok: false, error: "İsim en fazla 18 karakter olabilir." };
+  if (!/^[a-zA-ZçğıöşüÇĞİÖŞÜ0-9 _-]+$/.test(cleaned)) {
+    return { ok: false, error: "İsimde yalnızca harf, rakam, boşluk, '-' veya '_' kullanılabilir." };
+  }
+  const compact = normalizeForProfanity(cleaned, false);
+  const collapsed = normalizeForProfanity(cleaned, true);
+  for (const bad of BANNED_SUBSTRINGS) {
+    if (compact.includes(bad) || collapsed.includes(bad)) {
+      return { ok: false, error: "Uygunsuz, argo veya cinsel içerikli isimler kullanılamaz." };
+    }
+  }
+  const words = tokenizeWords(cleaned);
+  for (const w of words) {
+    const wc = w.replace(/(.)\1+/g, "$1");
+    if (BANNED_EXACT_WORDS.includes(w) || BANNED_EXACT_WORDS.includes(wc)) {
+      return { ok: false, error: "Uygunsuz veya argo ifadeler isim olarak kullanılamaz." };
+    }
+  }
+  if (words.length >= 2 && words.every((w) => w.length <= 2)) {
+    const joined = words.join("");
+    if (BANNED_EXACT_WORDS.includes(joined) || BANNED_SUBSTRINGS.some((b) => joined.includes(b))) {
+      return { ok: false, error: "Uygunsuz veya argo ifadeler isim olarak kullanılamaz." };
+    }
+  }
+  return { ok: true, name: cleaned };
+}
+
+function validateRoomTitle(rawTitle, hostName) {
+  const fallback = `${hostName}'ın Zafer Seferi`;
+  const cleaned = String(rawTitle ?? "").trim().replace(/\s+/g, " ").slice(0, 38);
+  if (cleaned.length < 2) return fallback;
+  const compact = normalizeForProfanity(cleaned, false);
+  const collapsed = normalizeForProfanity(cleaned, true);
+  for (const bad of BANNED_SUBSTRINGS) {
+    if (compact.includes(bad) || collapsed.includes(bad)) return fallback;
+  }
+  const words = tokenizeWords(cleaned);
+  for (const w of words) {
+    const wc = w.replace(/(.)\1+/g, "$1");
+    if (BANNED_EXACT_WORDS.includes(w) || BANNED_EXACT_WORDS.includes(wc)) return fallback;
+  }
+  return cleaned;
+}
+
+/** @type {Map<string, any>} */
+const rooms = new Map();
+
+function makeRoomCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return rooms.has(code) ? makeRoomCode() : code;
+}
+
+function sendJson(ws, payload) {
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify(payload));
+  }
+}
+
+function publicRoomState(room) {
+  return {
+    type: "ROOM_STATE",
+    room: {
+      code: room.code,
+      title: room.title,
+      hostSeat: room.hostSeat,
+      mode: room.mode,
+      isPublic: room.isPublic,
+      fillWithAi: room.fillWithAi,
+      maxPlayers: room.maxPlayers,
+      started: room.started,
+      seats: room.seats.slice(0, room.maxPlayers).map((s) => ({
+        seat: s.seat,
+        name: s.name,
+        occupied: Boolean(s.ws) || Boolean(s.token),
+        online: Boolean(s.ws),
+      })),
+    },
+  };
+}
+
+function listPublicLobbies() {
+  const list = [];
+  for (const room of rooms.values()) {
+    if (room.started || !room.isPublic) continue;
+    const roomSeats = room.seats.slice(0, room.maxPlayers);
+    const occupiedSeats = roomSeats.filter((s) => Boolean(s.ws) || Boolean(s.token));
+    if (occupiedSeats.length === 0 || occupiedSeats.length >= room.maxPlayers) continue;
+    const hostSeatObj = roomSeats.find((s) => s.seat === room.hostSeat) ?? occupiedSeats[0];
+    list.push({
+      code: room.code,
+      title: room.title,
+      hostName: hostSeatObj?.name || "Kağan",
+      mode: room.mode,
+      isPublic: room.isPublic,
+      fillWithAi: room.fillWithAi,
+      playerCount: occupiedSeats.length,
+      maxPlayers: room.maxPlayers,
+      createdAt: room.createdAt,
+    });
+  }
+  return list.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+function broadcastRoomList() {
+  if (!wss) return;
+  const payload = JSON.stringify({ type: "ROOM_LIST", rooms: listPublicLobbies() });
+  for (const client of wss.clients) {
+    if (client.readyState !== 1) continue;
+    if (client.roomCode) {
+      const r = rooms.get(client.roomCode);
+      if (r?.started) continue;
+    }
+    client.send(payload);
+  }
+}
+
+function broadcastRoom(room) {
+  const msg = publicRoomState(room);
+  for (const s of room.seats) {
+    if (s.ws) sendJson(s.ws, msg);
+  }
+  broadcastRoomList();
+}
+
+function broadcastToRoom(room, payload) {
+  for (const s of room.seats) {
+    if (s.ws) sendJson(s.ws, payload);
+  }
+}
+
+function maskSnapshotForSeat(state, targetSeat) {
+  if (!state) return null;
+  const modal = state.modal;
+  const openDefHand = modal?.kind === "duel" && modal.cfg?.openDefHand ? modal.cfg.def : null;
+  const openYikilanAtk = modal?.kind === "yikilanKibirPick" && modal.def === targetSeat ? modal.atk : null;
+  const revealedBayanay = modal?.kind === "bayanayPick" && modal.atk === targetSeat
+    ? { def: modal.def, indices: new Set(modal.revealedIndices || []) }
+    : null;
+  const mergenTarget = modal?.kind === "mergenPick" && modal.caster === targetSeat
+    ? { target: modal.target, cardIdx: modal.cardIdx }
+    : null;
+
+  return {
+    ...state,
+    players: state.players.map((p) => {
+      if (p.id === targetSeat || p.id === openDefHand || p.id === openYikilanAtk) return p;
+      return {
+        ...p,
+        hand: p.hand.map((cid, idx) => {
+          if (revealedBayanay && revealedBayanay.def === p.id && revealedBayanay.indices.has(idx)) {
+            return cid;
+          }
+          if (mergenTarget && mergenTarget.target === p.id && mergenTarget.cardIdx === idx) {
+            return cid;
+          }
+          return "__hidden__";
+        }),
+      };
+    }),
+  };
+}
+
+function clearSeatTimers(seatObj) {
+  if (seatObj.disconnectTimer) {
+    clearTimeout(seatObj.disconnectTimer);
+    seatObj.disconnectTimer = null;
+  }
+}
+
+function clearRoomTimers(room) {
+  if (room.emptyCleanupTimer) {
+    clearTimeout(room.emptyCleanupTimer);
+    room.emptyCleanupTimer = null;
+  }
+}
+
+/** Acikca "Odadan Ayril" basildiginda koltugu bosaltir. */
+function leaveCurrentRoomExplicit(ws) {
+  const code = ws.roomCode;
+  if (!code) return;
+  const room = rooms.get(code);
+  ws.roomCode = null;
+  ws.seat = null;
+  if (!room) return;
+
+  const seatObj = room.seats.find((s) => s.ws === ws);
+  if (!seatObj) return;
+
+  clearSeatTimers(seatObj);
+  seatObj.ws = null;
+  seatObj.token = null;
+
+  if (!room.started) {
+    seatObj.name = null;
+  } else {
+    seatObj.isAiControlled = true;
+  }
+
+  const activeSockets = room.seats.filter((s) => s.ws);
+  if (activeSockets.length === 0) {
+    for (const s of room.seats) clearSeatTimers(s);
+    clearRoomTimers(room);
+    rooms.delete(code);
+    broadcastRoomList();
+    return;
+  }
+
+  if (seatObj.seat === room.hostSeat) {
+    room.hostSeat = activeSockets[0].seat;
+    for (const s of activeSockets) {
+      sendJson(s.ws, {
+        type: "HOST_CHANGED",
+        newHostSeat: room.hostSeat,
+        message: "Oda kurucusu ayrıldı.",
+      });
+    }
+  }
+
+  if (room.started) {
+    const hostSeatObj = room.seats.find((s) => s.seat === room.hostSeat);
+    if (hostSeatObj?.ws) {
+      sendJson(hostSeatObj.ws, {
+        type: "SEAT_AI_TAKEOVER",
+        seat: seatObj.seat,
+        isAi: true,
+        reason: "left",
+      });
+    }
+  }
+
+  broadcastRoom(room);
+}
+
+/** Telefondan ana ekrana donme / baglanti kopmasinda 2 dk bekleme suresi baslatir. */
+function handleSocketDisconnect(ws) {
+  const code = ws.roomCode;
+  if (!code) return;
+  const room = rooms.get(code);
+  ws.roomCode = null;
+  ws.seat = null;
+  if (!room) return;
+
+  const seatObj = room.seats.find((s) => s.ws === ws);
+  if (!seatObj) return;
+
+  seatObj.ws = null;
+  clearSeatTimers(seatObj);
+
+  if (!room.started) {
+    // Lobideyken de 2 dakika yerini koru (WhatsApp'a kod atip donerken oda silinmesin)
+    seatObj.disconnectTimer = setTimeout(() => {
+      seatObj.disconnectTimer = null;
+      if (seatObj.ws) return;
+      seatObj.token = null;
+      seatObj.name = null;
+      const alive = room.seats.filter((s) => s.ws || s.token);
+      if (alive.length === 0) {
+        clearRoomTimers(room);
+        rooms.delete(code);
+        broadcastRoomList();
+        return;
+      }
+      if (seatObj.seat === room.hostSeat) {
+        const nextHost = room.seats.find((s) => s.ws) ?? alive[0];
+        room.hostSeat = nextHost.seat;
+      }
+      broadcastRoom(room);
+    }, DISCONNECT_GRACE_MS);
+    broadcastRoom(room);
+    return;
+  }
+
+  // Baslamis oyunda: 2 dakika boyunca YZ devralmadan oyuncunun donmesini bekle
+  const hostSeatObj = room.seats.find((s) => s.seat === room.hostSeat);
+  if (hostSeatObj?.ws && seatObj.seat !== room.hostSeat) {
+    sendJson(hostSeatObj.ws, {
+      type: "SEAT_CONNECTION_STATUS",
+      seat: seatObj.seat,
+      online: false,
+      name: seatObj.name,
+    });
+  }
+
+  seatObj.disconnectTimer = setTimeout(() => {
+    seatObj.disconnectTimer = null;
+    if (seatObj.ws) return;
+    seatObj.isAiControlled = true;
+    const curHost = room.seats.find((s) => s.seat === room.hostSeat);
+    if (curHost?.ws) {
+      sendJson(curHost.ws, {
+        type: "SEAT_AI_TAKEOVER",
+        seat: seatObj.seat,
+        isAi: true,
+        reason: "timeout_2m",
+      });
+    }
+    broadcastRoom(room);
+  }, DISCONNECT_GRACE_MS);
+
+  const onlineNow = room.seats.filter((s) => s.ws);
+  if (onlineNow.length === 0) {
+    clearRoomTimers(room);
+    room.emptyCleanupTimer = setTimeout(() => {
+      const r = rooms.get(code);
+      if (r && r.seats.every((s) => !s.ws)) {
+        for (const s of r.seats) clearSeatTimers(s);
+        rooms.delete(code);
+      }
+    }, EMPTY_STARTED_ROOM_TTL_MS);
+  }
+
+  broadcastRoom(room);
+}
+
+const server = http.createServer((req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  const pathname = reqUrl.pathname;
+
+  if (pathname === "/health") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, publicLobbies: listPublicLobbies().length }));
+    return;
+  }
+
+  if (pathname === "/api/lobbies") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ ok: true, rooms: listPublicLobbies() }));
+    return;
+  }
+
+  if (fs.existsSync(DIST_DIR)) {
+    const cleanPath = decodeURIComponent(pathname).replace(/^\/+/, "");
+    let filePath = path.resolve(DIST_DIR, cleanPath || "index.html");
+    if (!filePath.startsWith(DIST_DIR)) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Forbidden");
+      return;
+    }
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+      filePath = path.join(filePath, "index.html");
+    }
+    if (!fs.existsSync(filePath) && !pathname.startsWith("/assets/")) {
+      filePath = path.join(DIST_DIR, "index.html");
+    }
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      const ext = path.extname(filePath).toLowerCase();
+      const mime = MIME_TYPES[ext] || "application/octet-stream";
+      const isIndex = path.basename(filePath) === "index.html";
+      res.writeHead(200, {
+        "Content-Type": mime,
+        "Cache-Control": isIndex ? "no-cache" : "public, max-age=31536000, immutable",
+      });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+  }
+
+  res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("URUŞ Oyun Sunucusu aktif (dist derlenmemişse npm run build çalıştırın).");
+});
+
+const wss = new WebSocketServer({ server, path: "/ws" });
+
+function createRoomForSocket(ws, playerName, options = {}) {
+  const code = makeRoomCode();
+  const hostToken = randomUUID();
+  const mode = options.mode === "ranked" ? "ranked" : "normal";
+  const isPublic = options.isPublic !== false;
+  const maxPlayers = [3, 4, 5].includes(Number(options.maxPlayers)) ? Number(options.maxPlayers) : 4;
+  const fillWithAi = mode === "ranked" ? Boolean(options.fillWithAi === true) : options.fillWithAi !== false;
+  const title = validateRoomTitle(options.title, playerName);
+  const seats = [0, 1, 2, 3, 4].map((seat) => ({
+    seat,
+    name: seat === 0 ? playerName : null,
+    ws: seat === 0 ? ws : null,
+    token: seat === 0 ? hostToken : null,
+    isAiControlled: false,
+    disconnectTimer: null,
+  }));
+  const room = {
+    code,
+    title,
+    hostSeat: 0,
+    mode,
+    isPublic,
+    fillWithAi,
+    maxPlayers,
+    createdAt: Date.now(),
+    started: false,
+    roster: null,
+    lastSnapshot: null,
+    lastDeck: null,
+    emptyCleanupTimer: null,
+    seats,
+  };
+  rooms.set(code, room);
+  ws.roomCode = code;
+  ws.seat = 0;
+
+  sendJson(ws, { type: "JOINED", code, seat: 0, isHost: true, token: hostToken });
+  broadcastRoom(room);
+}
+
+function joinRoomForSocket(ws, room, playerName) {
+  if (!room) {
+    sendJson(ws, { type: "ERROR", error: "Oda bulunamadı. Kodu kontrol et." });
+    return false;
+  }
+  if (room.started) {
+    sendJson(ws, { type: "ERROR", error: "Bu odadaki sefer çoktan başlamış." });
+    return false;
+  }
+  const freeSeat = room.seats.find((s) => s.seat < room.maxPlayers && !s.ws && !s.token);
+  if (!freeSeat) {
+    sendJson(ws, { type: "ERROR", error: `Oda dolu (${room.maxPlayers}/${room.maxPlayers}).` });
+    return false;
+  }
+  const duplicate = room.seats.some(
+    (s) => (s.ws || s.token) && s.name && s.name.toLocaleLowerCase("tr-TR") === playerName.toLocaleLowerCase("tr-TR"),
+  );
+  if (duplicate) {
+    sendJson(ws, { type: "ERROR", error: "Bu isim odada zaten kullanılıyor, başka bir isim seç." });
+    return false;
+  }
+
+  const guestToken = randomUUID();
+  freeSeat.ws = ws;
+  freeSeat.name = playerName;
+  freeSeat.token = guestToken;
+  ws.roomCode = room.code;
+  ws.seat = freeSeat.seat;
+
+  sendJson(ws, { type: "JOINED", code: room.code, seat: freeSeat.seat, isHost: false, token: guestToken });
+  broadcastRoom(room);
+  return true;
+}
+
+wss.on("connection", (ws) => {
+  ws.roomCode = null;
+  ws.seat = null;
+  sendJson(ws, { type: "ROOM_LIST", rooms: listPublicLobbies() });
+
+  ws.on("message", (raw) => {
+    let data;
+    try {
+      data = JSON.parse(String(raw));
+    } catch {
+      return;
+    }
+
+    if (data.type === "PING") {
+      sendJson(ws, { type: "PONG" });
+      return;
+    }
+
+    if (data.type === "LIST_ROOMS") {
+      sendJson(ws, { type: "ROOM_LIST", rooms: listPublicLobbies() });
+      return;
+    }
+
+    if (data.type === "CREATE_ROOM") {
+      leaveCurrentRoomExplicit(ws);
+      const check = validatePlayerName(data.name);
+      if (!check.ok) {
+        sendJson(ws, { type: "ERROR", error: check.error });
+        return;
+      }
+      createRoomForSocket(ws, check.name, {
+        mode: data.mode,
+        isPublic: data.isPublic,
+        fillWithAi: data.fillWithAi,
+        maxPlayers: data.maxPlayers,
+        title: data.title,
+      });
+      return;
+    }
+
+    if (data.type === "QUICK_MATCH") {
+      leaveCurrentRoomExplicit(ws);
+      const check = validatePlayerName(data.name);
+      if (!check.ok) {
+        sendJson(ws, { type: "ERROR", error: check.error });
+        return;
+      }
+      const wantedMode = data.mode === "ranked" ? "ranked" : "normal";
+      const candidates = Array.from(rooms.values())
+        .filter(
+          (r) =>
+            !r.started &&
+            r.isPublic &&
+            r.mode === wantedMode &&
+            r.seats.some((s) => s.seat < r.maxPlayers && !s.ws && !s.token),
+        )
+        .sort((a, b) => a.createdAt - b.createdAt);
+      for (const cand of candidates) {
+        const dup = cand.seats.some(
+          (s) => (s.ws || s.token) && s.name && s.name.toLocaleLowerCase("tr-TR") === check.name.toLocaleLowerCase("tr-TR"),
+        );
+        if (!dup && joinRoomForSocket(ws, cand, check.name)) {
+          return;
+        }
+      }
+      createRoomForSocket(ws, check.name, {
+        mode: wantedMode,
+        isPublic: true,
+        fillWithAi: wantedMode === "ranked" ? false : data.fillWithAi !== false,
+        maxPlayers: data.maxPlayers ?? 4,
+        title: data.title,
+      });
+      return;
+    }
+
+    if (data.type === "JOIN_ROOM") {
+      leaveCurrentRoomExplicit(ws);
+      const check = validatePlayerName(data.name);
+      if (!check.ok) {
+        sendJson(ws, { type: "ERROR", error: check.error });
+        return;
+      }
+      const code = String(data.code ?? "").trim().toUpperCase();
+      joinRoomForSocket(ws, rooms.get(code), check.name);
+      return;
+    }
+
+    if (data.type === "REJOIN_ROOM") {
+      const code = String(data.code ?? "").trim().toUpperCase();
+      const token = String(data.token ?? "").trim();
+      const room = rooms.get(code);
+      if (!room || !token) {
+        sendJson(ws, { type: "SESSION_EXPIRED" });
+        return;
+      }
+      const seatObj = room.seats.find((s) => s.token && s.token === token);
+      if (!seatObj) {
+        sendJson(ws, { type: "SESSION_EXPIRED" });
+        return;
+      }
+
+      clearSeatTimers(seatObj);
+      clearRoomTimers(room);
+      seatObj.ws = ws;
+      ws.roomCode = code;
+      ws.seat = seatObj.seat;
+
+      const wasAi = seatObj.isAiControlled;
+      seatObj.isAiControlled = false;
+      const isHost = seatObj.seat === room.hostSeat;
+
+      if (room.started && !isHost) {
+        const hostObj = room.seats.find((s) => s.seat === room.hostSeat);
+        if (hostObj?.ws) {
+          if (wasAi) {
+            sendJson(hostObj.ws, {
+              type: "SEAT_AI_TAKEOVER",
+              seat: seatObj.seat,
+              isAi: false,
+              reason: "rejoined",
+            });
+          } else {
+            sendJson(hostObj.ws, {
+              type: "SEAT_CONNECTION_STATUS",
+              seat: seatObj.seat,
+              online: true,
+              name: seatObj.name,
+            });
+          }
+          sendJson(hostObj.ws, { type: "NEED_SNAPSHOT", targetSeat: seatObj.seat });
+        }
+      }
+
+      sendJson(ws, {
+        type: "REJOINED",
+        code,
+        seat: seatObj.seat,
+        isHost,
+        token,
+        started: room.started,
+        roster: room.roster,
+        room: publicRoomState(room).room,
+        state: isHost ? room.lastSnapshot : maskSnapshotForSeat(room.lastSnapshot, seatObj.seat),
+        hostDeck: isHost ? room.lastDeck : null,
+      });
+      broadcastRoom(room);
+      return;
+    }
+
+    if (data.type === "TOGGLE_AI_FILL") {
+      const room = rooms.get(ws.roomCode);
+      if (!room || ws.seat !== room.hostSeat || room.started) return;
+      room.fillWithAi = Boolean(data.fillWithAi);
+      broadcastRoom(room);
+      return;
+    }
+
+    if (data.type === "START_GAME") {
+      const room = rooms.get(ws.roomCode);
+      if (!room || ws.seat !== room.hostSeat) return;
+
+      const humanCount = room.seats.filter((s) => s.seat < room.maxPlayers && Boolean(s.ws || s.token)).length;
+      if (!room.fillWithAi && humanCount < 2) {
+        sendJson(ws, { type: "ERROR", error: "Yapay zeka kapalıyken en az 2 oyuncu gerekir." });
+        return;
+      }
+
+      room.started = true;
+      const roster = room.seats.map((s) => {
+        const inRoom = s.seat < room.maxPlayers;
+        const isHuman = inRoom && Boolean(s.ws || s.token);
+        const shouldFillAi = inRoom && !isHuman && room.fillWithAi;
+        return {
+          seat: s.seat,
+          name: isHuman && s.name ? s.name : DEFAULT_AI_NAMES[s.seat],
+          isAi: shouldFillAi,
+          active: isHuman || shouldFillAi,
+        };
+      });
+      room.roster = roster;
+
+      broadcastRoom(room);
+      broadcastToRoom(room, {
+        type: "GAME_STARTED",
+        hostSeat: room.hostSeat,
+        mode: room.mode,
+        roster,
+      });
+      return;
+    }
+
+    if (data.type === "SNAPSHOT") {
+      const room = rooms.get(ws.roomCode);
+      if (!room || ws.seat !== room.hostSeat || !data.state) return;
+      room.lastSnapshot = data.state;
+      if (Array.isArray(data.deck)) room.lastDeck = data.deck;
+      for (const s of room.seats) {
+        if (s.ws && s.seat !== room.hostSeat) {
+          sendJson(s.ws, {
+            type: "SNAPSHOT",
+            state: maskSnapshotForSeat(data.state, s.seat),
+          });
+        }
+      }
+      return;
+    }
+
+    if (data.type === "RECLAIM_SEAT") {
+      const room = rooms.get(ws.roomCode);
+      if (!room || ws.seat === null) return;
+      const seatObj = room.seats.find((s) => s.seat === ws.seat);
+      if (seatObj) seatObj.isAiControlled = false;
+      const hostObj = room.seats.find((s) => s.seat === room.hostSeat);
+      if (hostObj?.ws) {
+        sendJson(hostObj.ws, {
+          type: "SEAT_AI_TAKEOVER",
+          seat: ws.seat,
+          isAi: false,
+          reason: "reclaimed",
+        });
+      }
+      return;
+    }
+
+    if (data.type === "GAME_ACT") {
+      const room = rooms.get(ws.roomCode);
+      if (!room || ws.seat === null) return;
+      const hostSeatObj = room.seats.find((s) => s.seat === room.hostSeat);
+      if (hostSeatObj?.ws) {
+        sendJson(hostSeatObj.ws, {
+          type: "GAME_ACT",
+          fromSeat: ws.seat,
+          key: String(data.key ?? ""),
+        });
+      }
+      return;
+    }
+
+    if (data.type === "LEAVE_ROOM") {
+      leaveCurrentRoomExplicit(ws);
+    }
+  });
+
+  ws.on("close", () => {
+    handleSocketDisconnect(ws);
+  });
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`URUS Multiplayer Server listening on http://0.0.0.0:${PORT} (ws path /ws)`);
+});

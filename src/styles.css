@@ -1,0 +1,1099 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --pawn-1: oklch(0.62 0.24 25);    /* Börü Han - Al / Kızıl */
+  --pawn-2: oklch(0.72 0.19 155);   /* Tomris Hatun - Zümrüt / Turkuaz */
+  --pawn-3: oklch(0.65 0.22 255);   /* Alp Er Tunga - Gök / Lapis */
+  --pawn-4: oklch(0.78 0.18 85);    /* Bilge Kağan - Altın / Kehribar */
+  --pawn-5: oklch(0.68 0.22 305);   /* Mete Han - Erguvan / Mor */
+
+  --gold: #d4af5a;
+  --gold-dim: rgba(200, 162, 83, 0.52);
+  --parchment: #ebd7b2;
+  --stone: #120e0a;
+  --stone-light: #1e1711;
+  --ember: #c86428;
+  --font-display: 'Cinzel', 'MedievalSharp', serif;
+}
+
+html,
+body {
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-display);
+  background-color: #070709;
+  color: var(--parchment);
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+button,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  padding-top: max(0.35rem, env(safe-area-inset-top));
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+  padding-left: max(0.35rem, env(safe-area-inset-left));
+  padding-right: max(0.35rem, env(safe-area-inset-right));
+}
+
+.board-responsive {
+  width: min(calc(100vw - 0.75rem), calc(100dvh - 13.75rem));
+  height: min(calc(100vw - 0.75rem), calc(100dvh - 13.75rem));
+}
+
+@media (min-width: 1024px) {
+  .board-responsive {
+    width: min(calc(100dvh - 9rem), calc(100vw - 22.5rem));
+    height: min(calc(100dvh - 9rem), calc(100vw - 22.5rem));
+  }
+}
+
+@media (max-width: 1023px) and (max-height: 540px) {
+  .board-responsive {
+    width: min(calc(100vw - 1rem), calc(100dvh - 9.25rem));
+    height: min(calc(100vw - 1rem), calc(100dvh - 9.25rem));
+  }
+}
+
+/* Arka Plan */
+.obsidian-bg {
+  background:
+    radial-gradient(circle at 6% 62%, oklch(0.56 0.19 52 / 0.19), transparent 26%),
+    radial-gradient(circle at 50% 45%, oklch(0.2 0.045 35 / 0.65), transparent 58%),
+    radial-gradient(circle at 50% 50%, oklch(0.15 0.02 40), oklch(0.045 0.01 30) 88%),
+    repeating-linear-gradient(45deg, oklch(0.18 0.01 40 / 0.14) 0 1px, transparent 1px 16px);
+}
+
+/* Mum Işığı & Masa Ortamı (Sol Dış Kenar) */
+.candle-stage {
+  position: fixed;
+  left: 1.15rem;
+  bottom: 22%;
+  z-index: 1;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.5rem;
+  opacity: 0.9;
+}
+
+.candle-glow-orb {
+  width: 14px;
+  height: 22px;
+  border-radius: 50% 50% 40% 40%;
+  background: radial-gradient(circle at 50% 65%, #fff6cc 0%, #ffb732 45%, #e65100 80%, transparent 100%);
+  box-shadow: 0 0 28px 10px oklch(0.75 0.2 58 / 0.45), 0 0 65px 25px oklch(0.62 0.2 42 / 0.22);
+  animation: candle-flicker 2.1s ease-in-out infinite alternate;
+}
+
+@keyframes candle-flicker {
+  0% { transform: scale(0.95) rotate(-1.5deg); opacity: 0.88; }
+  50% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+  100% { transform: scale(0.98) rotate(-0.5deg); opacity: 0.92; }
+}
+
+/* Tahta Çerçevesi */
+.board-frame {
+  position: relative;
+  z-index: 2;
+  border: 6px solid #6b5226;
+  outline: 2px solid #c8a253;
+  outline-offset: -11px;
+  background:
+    linear-gradient(135deg, #1b140d, #0d0a07 52%, #18120c);
+  box-shadow:
+    0 0 0 1px rgba(200, 162, 83, 0.55),
+    0 14px 60px rgba(0, 0, 0, 0.96),
+    0 0 36px rgba(156, 121, 50, 0.2),
+    inset 0 0 46px rgba(0, 0, 0, 0.92);
+  border-radius: 10px;
+  padding: 11px;
+  transition: box-shadow 0.35s ease, border-color 0.35s ease;
+}
+
+.board-frame.board-war {
+  border-color: oklch(0.54 0.19 25);
+  box-shadow:
+    0 0 0 1px oklch(0.75 0.18 35 / 0.7),
+    0 0 45px oklch(0.55 0.22 25 / 0.55),
+    inset 0 0 55px oklch(0.42 0.18 25 / 0.45);
+  animation: war-aura 1.6s ease-in-out infinite;
+}
+
+@keyframes war-aura {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px oklch(0.72 0.16 35 / 0.6),
+      0 0 34px oklch(0.55 0.22 25 / 0.4),
+      inset 0 0 40px oklch(0.38 0.16 25 / 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px oklch(0.82 0.18 55 / 0.85),
+      0 0 64px oklch(0.62 0.24 28 / 0.72),
+      inset 0 0 65px oklch(0.5 0.2 28 / 0.5);
+  }
+}
+
+.board-frame.board-clash {
+  animation: war-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes war-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-3px, 2px) rotate(-0.3deg); }
+  45% { transform: translate(3px, -2px) rotate(0.3deg); }
+  70% { transform: translate(-2px, -1px) rotate(-0.15deg); }
+}
+
+.board-corner-ornament {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  z-index: 15;
+  color: var(--gold);
+  filter: drop-shadow(0 0 5px oklch(0.78 0.14 80 / 0.55));
+}
+
+/* 10x10 Tahta Gridi */
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+}
+
+/* Kareler */
+.square {
+  background: linear-gradient(145deg, oklch(0.19 0.022 48), oklch(0.11 0.012 38));
+  border: 1px solid oklch(0.45 0.06 75 / 0.38);
+  box-shadow:
+    inset 0 1px 0 oklch(0.9 0.06 85 / 0.12),
+    inset 0 -2px 8px oklch(0 0 0 / 0.75);
+  padding: 2px;
+  border-radius: 3px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.square::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1px solid oklch(0.75 0.1 80 / 0.08);
+  pointer-events: none;
+  border-radius: 2px;
+}
+
+.square:hover {
+  background: linear-gradient(145deg, oklch(0.24 0.032 50), oklch(0.14 0.016 40));
+}
+
+.square-corner {
+  background:
+    radial-gradient(circle at 50% 45%, oklch(0.27 0.065 45), oklch(0.13 0.02 35));
+  border: 1.5px solid var(--gold);
+  box-shadow:
+    inset 0 0 12px oklch(0.72 0.12 60 / 0.22),
+    inset 0 1px 0 oklch(1 0.08 85 / 0.2);
+}
+
+.square-akin {
+  background:
+    radial-gradient(circle at 50% 45%, oklch(0.24 0.11 26), oklch(0.12 0.03 22));
+  border-color: oklch(0.6 0.19 28 / 0.65);
+  animation: akin-flicker 2.8s ease-in-out infinite;
+}
+
+@keyframes akin-flicker {
+  0%, 100% {
+    box-shadow: inset 0 0 10px oklch(0.55 0.2 28 / 0.35), 0 0 4px oklch(0.55 0.2 28 / 0.2);
+  }
+  50% {
+    box-shadow: inset 0 0 18px oklch(0.65 0.22 32 / 0.62), 0 0 10px oklch(0.6 0.2 28 / 0.42);
+  }
+}
+
+.square-active {
+  box-shadow:
+    inset 0 0 15px 2px var(--gold),
+    0 0 14px oklch(0.82 0.15 85 / 0.7);
+  z-index: 2;
+}
+
+.square-battle {
+  z-index: 4;
+  border-color: oklch(0.7 0.24 25) !important;
+  animation: siege-pulse 0.85s ease-in-out infinite !important;
+}
+
+@keyframes siege-pulse {
+  0%, 100% {
+    box-shadow: inset 0 0 16px oklch(0.62 0.24 25 / 0.85), 0 0 12px oklch(0.65 0.24 25 / 0.8);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: inset 0 0 24px oklch(0.75 0.22 45), 0 0 22px oklch(0.68 0.24 25);
+    transform: scale(1.03);
+  }
+}
+
+/* Piyon Yuvası */
+.pawn-tray {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  right: 1px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.pawn {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.9), 0 0 4px currentColor;
+  transition: transform 0.2s;
+}
+
+.warrior-pawn {
+  will-change: transform;
+}
+
+.text-muted-foreground {
+  color: oklch(0.72 0.02 65);
+}
+
+.pawn-hop {
+  animation: pawn-bounce 0.22s ease-in-out;
+}
+
+@keyframes pawn-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px) scale(1.15); }
+}
+
+/* Merkez Sahne */
+.center-stage {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.72rem;
+  padding: 1rem;
+  background:
+    radial-gradient(circle at 50% 42%, oklch(0.2 0.05 32 / 0.48), transparent 62%),
+    radial-gradient(circle at center, oklch(0.15 0.025 42), oklch(0.08 0.01 35));
+  border: 1.5px solid oklch(0.52 0.08 75 / 0.55);
+  box-shadow:
+    inset 0 0 55px oklch(0 0 0 / 0.92),
+    inset 0 0 18px oklch(0.6 0.14 45 / 0.14);
+  border-radius: 6px;
+}
+
+.center-crest {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.16;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.board-war .center-crest {
+  opacity: 0.32;
+}
+
+.center-ring-spin {
+  animation: slow-spin 55s linear infinite;
+  transform-origin: center;
+}
+
+.board-war .center-ring-spin {
+  animation-duration: 18s;
+}
+
+@keyframes slow-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ember-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.ember-spark {
+  position: absolute;
+  bottom: -12px;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffe49e 0%, #f97316 55%, transparent 100%);
+  box-shadow: 0 0 8px 1px oklch(0.72 0.2 42 / 0.8);
+  animation: ember-rise var(--dur, 6s) linear infinite;
+  animation-delay: var(--delay, 0s);
+  opacity: 0;
+}
+
+.board-war .ember-spark {
+  background: radial-gradient(circle, #ffd59e 0%, #ef4444 60%, transparent 100%);
+  box-shadow: 0 0 11px 2px oklch(0.62 0.24 25 / 0.9);
+}
+
+@keyframes ember-rise {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.6);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-420px) translateX(var(--drift, 18px)) scale(0.2);
+    opacity: 0;
+  }
+}
+
+.title-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 11rem;
+  margin: 0.15rem auto 0;
+}
+
+.title-ornament::before,
+.title-ornament::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+/* Rün Butonları */
+.btn-rune {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.45rem 1rem;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  background: linear-gradient(180deg, oklch(0.24 0.03 50), oklch(0.14 0.02 45));
+  border: 1px solid var(--gold-dim);
+  box-shadow: 0 2px 6px oklch(0 0 0 / 0.6), inset 0 1px 0 oklch(0.7 0.1 85 / 0.2);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-rune:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, oklch(0.28 0.04 55), oklch(0.18 0.025 45));
+  box-shadow: 0 0 14px oklch(0.74 0.11 80 / 0.4), inset 0 1px 0 oklch(0.8 0.12 85 / 0.3);
+  transform: translateY(-1px);
+}
+
+.btn-rune:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-rune:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  filter: grayscale(0.6);
+}
+
+.btn-blood {
+  color: #ff9999;
+  border-color: oklch(0.45 0.15 25);
+  background: linear-gradient(180deg, oklch(0.24 0.08 25), oklch(0.14 0.04 25));
+}
+
+.btn-blood:hover:not(:disabled) {
+  border-color: oklch(0.65 0.2 25);
+  background: linear-gradient(180deg, oklch(0.32 0.12 25), oklch(0.18 0.06 25));
+  box-shadow: 0 0 14px oklch(0.6 0.2 25 / 0.5);
+}
+
+/* Kalkan Madalyon (Orta Yuvarlak Arena) */
+.shield-medallion {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: min(86%, 22.5rem);
+  aspect-ratio: 1 / 1;
+  padding: 1.5rem 1.25rem;
+  border-radius: 9999px;
+  border: 3px solid oklch(0.65 0.12 75 / 0.72);
+  outline: 1.5px solid oklch(0.82 0.15 85 / 0.35);
+  outline-offset: -9px;
+  background:
+    radial-gradient(circle at 50% 34%, oklch(0.34 0.07 52 / 0.92), oklch(0.18 0.035 42 / 0.95) 56%, oklch(0.1 0.018 35 / 0.98) 100%);
+  box-shadow:
+    0 12px 45px oklch(0 0 0 / 0.9),
+    inset 0 0 38px oklch(0.68 0.14 60 / 0.2),
+    inset 0 2px 12px oklch(0.9 0.1 80 / 0.14);
+  z-index: 1;
+}
+
+.board-war .shield-medallion {
+  border-color: oklch(0.7 0.22 30);
+  box-shadow:
+    0 0 40px oklch(0.58 0.22 25 / 0.55),
+    inset 0 0 44px oklch(0.55 0.2 28 / 0.35);
+}
+
+/* Mızraklı Savaş Sancağı (Tur X · Lider) */
+.war-banner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.26rem 1.25rem 0.26rem 1.05rem;
+  background: linear-gradient(90deg, oklch(0.24 0.065 35), oklch(0.36 0.095 55) 50%, oklch(0.2 0.05 30));
+  border-top: 1px solid oklch(0.78 0.14 80 / 0.75);
+  border-bottom: 1px solid oklch(0.62 0.11 70 / 0.65);
+  clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 4% 50%);
+  box-shadow: 0 4px 12px oklch(0 0 0 / 0.65);
+}
+
+/* Antik Vakayiname Fermanı */
+.vakayiname-scroll {
+  position: relative;
+  background: linear-gradient(172deg, #ebd7b2 0%, #dbc091 62%, #c6a570 100%);
+  color: #261507;
+  border: 1.5px solid #8c6a34;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.84),
+    inset 0 0 18px rgba(85, 48, 15, 0.36);
+  border-radius: 3px;
+}
+
+.vakayiname-scroll::before,
+.vakayiname-scroll::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 9px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #4b3119, #8d683b 45%, #3d2511);
+  border: 1px solid #2b180a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.vakayiname-scroll::before { left: -5px; }
+.vakayiname-scroll::after { right: -5px; }
+
+/* Parşömen / Vakayiname */
+.parchment {
+  background: oklch(0.13 0.015 40 / 0.95);
+  border: 1px solid oklch(0.35 0.04 70 / 0.6);
+  box-shadow: inset 0 0 15px oklch(0 0 0 / 0.7);
+  border-radius: 4px;
+}
+
+/* Sağ Panel Deri Çerçeve & Alt Ferman */
+.sidebar-leather {
+  background:
+    linear-gradient(175deg, rgba(22, 16, 11, 0.97), rgba(11, 8, 6, 0.99));
+  border: 2px solid rgba(156, 121, 50, 0.65);
+  outline: 1px dashed rgba(200, 162, 83, 0.28);
+  outline-offset: -5px;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.9), inset 0 0 28px rgba(0, 0, 0, 0.8);
+  border-radius: 8px;
+  padding: 0.65rem;
+}
+
+.ferman-scroll {
+  position: relative;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 246, 224, 0.28), transparent 55%),
+    linear-gradient(168deg, #ebd7b2 0%, #d7ba87 52%, #c2a069 100%);
+  color: #241306;
+  border: 1.5px solid #8c6a34;
+  box-shadow:
+    inset 0 0 22px rgba(90, 50, 14, 0.36),
+    0 6px 18px rgba(0, 0, 0, 0.68);
+  border-radius: 4px;
+  padding: 0.65rem 0.75rem;
+}
+
+.ferman-scroll .text-muted-foreground {
+  color: #5b3d21;
+}
+
+.ferman-heading {
+  color: #4f1c0b;
+  border-bottom: 1px solid rgba(95, 52, 18, 0.3);
+  padding-bottom: 0.15rem;
+}
+
+/* Oyuncu Kartları (Sidebar) */
+.player-card {
+  padding: 0.5rem 0.65rem;
+  background: linear-gradient(160deg, oklch(0.18 0.025 45), oklch(0.11 0.014 38));
+  border: 1.5px solid oklch(0.42 0.065 72 / 0.5);
+  box-shadow: inset 0 1px 0 oklch(0.85 0.08 80 / 0.12), 0 3px 10px oklch(0 0 0 / 0.55);
+  border-radius: 5px;
+  transition: all 0.2s ease;
+}
+
+.player-active {
+  border-color: var(--gold);
+  background: linear-gradient(160deg, oklch(0.24 0.05 55), oklch(0.14 0.022 42));
+  box-shadow: 0 0 18px oklch(0.76 0.14 82 / 0.42), inset 0 0 12px oklch(0.76 0.14 82 / 0.18);
+}
+
+.portrait-frame {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 2px solid oklch(0.72 0.13 78 / 0.85);
+  background: radial-gradient(circle at 50% 35%, oklch(0.26 0.05 45), oklch(0.12 0.02 35));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8), inset 0 0 8px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+/* ================= 3D ZAR ================= */
+.dice-scene {
+  width: 48px;
+  height: 48px;
+  perspective: 600px;
+  display: inline-block;
+}
+
+.dice-cube {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.rolling-anim {
+  animation: dice-tumble 0.35s linear infinite;
+}
+
+@keyframes dice-tumble {
+  0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+  50% { transform: rotateX(180deg) rotateY(270deg) rotateZ(90deg); }
+  100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(180deg); }
+}
+
+.dice-face {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  background:
+    radial-gradient(circle at 30% 30%, #dfd1b0, #b39b71 75%, #8d744d 100%);
+  border: 1.5px solid #d4b064;
+  border-radius: 7px;
+  display: flex;
+  padding: 5px;
+  box-shadow:
+    inset 0 0 8px rgba(38, 22, 8, 0.62),
+    0 0 10px rgba(212, 176, 100, 0.28);
+  backface-visibility: hidden;
+}
+
+.face-1 { transform: rotateY(0deg) translateZ(24px); justify-content: center; align-items: center; }
+.face-2 { transform: rotateY(180deg) translateZ(24px); justify-content: space-between; flex-direction: column; }
+.face-3 { transform: rotateY(90deg) translateZ(24px); justify-content: space-between; }
+.face-4 { transform: rotateY(-90deg) translateZ(24px); justify-content: space-between; flex-wrap: wrap; }
+.face-5 { transform: rotateX(90deg) translateZ(24px); position: relative; justify-content: space-between; flex-wrap: wrap; }
+.face-6 { transform: rotateX(-90deg) translateZ(24px); justify-content: space-between; }
+
+.pip {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: radial-gradient(circle at 40% 40%, #ffe699, #d99726 70%, #5c3309 100%);
+  border-radius: 50%;
+  box-shadow: 0 0 5px rgba(255, 195, 77, 0.7), inset 0 1px 1px rgba(45, 22, 6, 0.85);
+}
+
+.pip-center {
+  margin: auto;
+}
+
+.pip-top-left { align-self: flex-start; }
+.pip-bottom-right { align-self: flex-end; }
+.pip-top-right { align-self: flex-start; }
+.pip-bottom-left { align-self: flex-end; }
+
+.face-3 .pip-center { align-self: center; }
+.face-5 .pip-center { position: absolute; top: 20px; left: 20px; }
+
+.pip-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* ================= URUŞ MODAL VE ÖZEL STİLLERİ ================= */
+.modal-panel {
+  position: absolute; inset: 0.4rem; z-index: 40;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7rem;
+  padding: 1rem; text-align: center;
+  background: oklch(0.12 0.02 40 / 0.96);
+  border: 1px solid var(--gold);
+  box-shadow: 0 0 30px oklch(0 0 0 / 0.8), inset 0 0 20px oklch(0.74 0.11 80 / 0.12);
+  overflow-y: auto; justify-content: safe center;
+}
+
+.city-list {
+  width: 100%; max-width: 26rem; max-height: 15rem; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem;
+}
+
+.btn-city {
+  padding: 0.35rem 0.6rem; font-size: 0.8rem; letter-spacing: 0.04em; justify-content: flex-start; min-width: 0;
+}
+
+.btn-selected {
+  box-shadow: 0 0 14px oklch(0.74 0.11 80 / 0.7), inset 0 0 0 1px var(--gold);
+}
+
+/* Kutsal Şehir: altın hale + yıldız */
+.holy-glow::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 12px 2px oklch(0.82 0.15 85 / 0.8), 0 0 10px oklch(0.82 0.15 85 / 0.6);
+  animation: holy-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes holy-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.holy-star {
+  filter: drop-shadow(0 0 3px oklch(0.85 0.16 85));
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holy-glow::after,
+  .board-frame.board-war,
+  .board-frame.board-clash,
+  .square-akin,
+  .square-battle,
+  .center-ring-spin,
+  .ember-spark,
+  .war-sword-left,
+  .war-sword-right,
+  .war-shockwave { animation: none !important; }
+}
+
+/* Göç: seçilebilir kareler */
+.square-pick {
+  cursor: pointer;
+  outline: 2px dashed var(--gold);
+  outline-offset: -3px;
+}
+
+.square-pick:hover, .square-pick:focus-visible {
+  box-shadow: inset 0 0 14px oklch(0.74 0.11 80 / 0.7);
+}
+
+/* Zafer ekranı */
+.victory-overlay {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  background: oklch(0.05 0.01 40 / 0.88);
+}
+
+.victory-panel {
+  display: flex; flex-direction: column; align-items: center; gap: 0.9rem; padding: 2rem 2.5rem;
+  border: 2px solid var(--gold); outline: 1px solid var(--gold-dim); outline-offset: 4px;
+  background: radial-gradient(ellipse, oklch(0.22 0.04 35), oklch(0.12 0.01 40));
+  box-shadow: 0 0 80px oklch(0.74 0.11 80 / 0.35);
+  border-radius: 8px;
+}
+
+/* Akın Düellosu */
+.duel-col {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+  padding: 0.6rem; border: 1px solid oklch(0.5 0.08 75 / 0.4);
+  background: linear-gradient(160deg, var(--stone-light), var(--stone));
+  border-radius: 6px;
+  box-shadow: inset 0 0 14px oklch(0 0 0 / 0.6);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.duel-col-atk {
+  border-color: oklch(0.6 0.2 28 / 0.65);
+  background: linear-gradient(160deg, oklch(0.24 0.06 28), oklch(0.13 0.02 30));
+}
+
+.duel-col-def {
+  border-color: oklch(0.62 0.12 80 / 0.6);
+  background: linear-gradient(160deg, oklch(0.22 0.03 55), oklch(0.13 0.015 45));
+}
+
+.duel-rolls {
+  display: flex; gap: 0.5rem;
+}
+
+.duel-slot {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2.2rem; height: 2.2rem; border: 1px solid var(--gold-dim); border-radius: 6px;
+  font-family: var(--font-display); font-size: 1.1rem; color: var(--parchment);
+  background: oklch(0.12 0.01 40);
+}
+
+.duel-slot-filled {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px oklch(0.75 0.16 65 / 0.45);
+  animation: roll-slam 0.28s cubic-bezier(0.2, 1.35, 0.4, 1);
+}
+
+@keyframes roll-slam {
+  0% { transform: scale(1.45); box-shadow: 0 0 18px oklch(0.78 0.2 40); }
+  100% { transform: scale(1); }
+}
+
+.war-clash-emblem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.war-shockwave {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1.5px solid oklch(0.68 0.22 30 / 0.75);
+  animation: shockwave-ring 1.5s ease-out infinite;
+}
+
+@keyframes shockwave-ring {
+  0% { transform: scale(0.55); opacity: 0.95; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.war-sword-left {
+  animation: sword-clash-left 1.3s ease-in-out infinite;
+}
+
+.war-sword-right {
+  animation: sword-clash-right 1.3s ease-in-out infinite;
+}
+
+@keyframes sword-clash-left {
+  0%, 100% { transform: translate(-2px, 1px) rotate(-14deg); }
+  45% { transform: translate(2px, -1px) rotate(6deg); }
+}
+
+@keyframes sword-clash-right {
+  0%, 100% { transform: translate(2px, 1px) rotate(14deg) scaleX(-1); }
+  45% { transform: translate(-2px, -1px) rotate(-6deg) scaleX(-1); }
+}
+
+/* El (kart) düğmeleri */
+.hand-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; width: 100%;
+  padding: 0.45rem 0.6rem; text-align: left; font-size: 0.8rem;
+  border: 1px solid var(--gold-dim);
+  background: linear-gradient(160deg, var(--stone-light), var(--stone));
+  transition: box-shadow 0.15s, border-color 0.15s;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.hand-card.flex-row { flex-direction: row; }
+
+.hand-card:hover:not(:disabled) {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px oklch(0.74 0.11 80 / 0.45);
+}
+
+.hand-card:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Kurgan Mezarlığı listesi */
+.grave-list {
+  max-height: 6.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  opacity: 0.85;
+}
+
+/* Kart Kataloğu Modalı */
+.catalog-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(92vw, 62rem);
+  height: min(88vh, 48rem);
+  padding: 1.25rem;
+  border: 2px solid var(--gold);
+  background: radial-gradient(ellipse at top, oklch(0.18 0.03 45), oklch(0.1 0.01 40));
+  box-shadow: 0 0 60px oklch(0 0 0 / 0.9);
+  border-radius: 8px;
+}
+
+.catalog-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.55rem;
+  padding-right: 0.25rem;
+}
+
+/* ================= MERKEZ OYNANAN KART SAHNESİ ================= */
+.played-card-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: radial-gradient(circle at center, rgba(10, 6, 4, 0.72), rgba(10, 6, 4, 0.25) 70%, transparent);
+}
+
+.stage-card-enter {
+  animation: card-slam-in 0.34s cubic-bezier(0.2, 1.25, 0.4, 1) forwards;
+}
+
+@keyframes card-slam-in {
+  0% { transform: translateY(46px) scale(0.76); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.stage-card-to-grave {
+  animation: card-fly-grave 0.42s cubic-bezier(0.45, 0, 0.85, 0.5) forwards;
+}
+
+@keyframes card-fly-grave {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(230px, 95px) scale(0.32) rotate(12deg); opacity: 0; }
+}
+
+.hand-popover {
+  animation: popover-fade 0.16s ease-out forwards;
+}
+
+@keyframes popover-fade {
+  from { opacity: 0; transform: translate(-50%, 6px) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-card-enter,
+  .stage-card-to-grave,
+  .hand-popover { animation: none !important; }
+}
+
+/* ================= MOBİL UYUMLULUK (< 1024px & < 640px) ================= */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .board-frame {
+    border-width: 3px;
+    outline-width: 1.5px;
+    outline-offset: -6px;
+    padding: 5px;
+    border-radius: 8px;
+  }
+
+  .board-corner-ornament {
+    width: 16px;
+    height: 16px;
+  }
+
+  .board-grid {
+    gap: 1.5px;
+  }
+
+  .square {
+    padding: 1px;
+    border-radius: 2px;
+  }
+
+  .square::before {
+    inset: 1px;
+  }
+
+  .pawn-tray {
+    bottom: 1px;
+    gap: 1px;
+  }
+
+  .pawn {
+    width: 8px;
+    height: 8px;
+    border-width: 1px;
+  }
+
+  .shield-medallion {
+    width: min(92%, 17.5rem);
+    padding: 0.55rem 0.65rem;
+    gap: 0.2rem;
+    border-width: 2px;
+    outline-offset: -5px;
+  }
+
+  .war-banner {
+    padding: 0.14rem 0.72rem;
+    gap: 0.3rem;
+  }
+
+  .title-ornament {
+    width: 7rem;
+  }
+
+  .modal-panel {
+    position: fixed;
+    inset: 0.5rem;
+    z-index: 45;
+    padding: 0.85rem;
+    border-radius: 10px;
+    gap: 0.55rem;
+    justify-content: safe center;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .city-list {
+    max-width: 100%;
+    max-height: 44dvh;
+  }
+
+  .catalog-panel {
+    width: calc(100vw - 1rem);
+    height: calc(100dvh - 1rem);
+    padding: 0.75rem;
+  }
+
+  .victory-panel {
+    width: calc(100vw - 1.5rem);
+    padding: 1.25rem 1rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .btn-rune {
+    padding: 0.36rem 0.62rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    gap: 0.28rem;
+    min-height: 34px;
+  }
+
+  .dice-scene {
+    transform: scale(0.72);
+    margin: -6px;
+  }
+
+  .shield-medallion {
+    width: min(94%, 14.5rem);
+    padding: 0.45rem 0.5rem;
+    gap: 0.15rem;
+  }
+
+  .city-list {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pawn {
+    width: 6.5px;
+    height: 6.5px;
+  }
+}
+
+/* Ana Lobi / Bozkırın Canlı Tahtı Tema Yardımcıları */
+.gilded-border {
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8), inset 0 0 15px rgba(212, 175, 55, 0.08);
+}
+
+.gilded-border-active {
+  border: 1px solid rgba(245, 208, 105, 0.72);
+  box-shadow: 0 0 18px rgba(218, 165, 32, 0.32), inset 0 0 12px rgba(245, 208, 105, 0.15);
+}
+
+.gold-gradient-text {
+  background: linear-gradient(180deg, #fff2c4 0%, #e6be65 50%, #9e7529 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.amber-gradient-btn {
+  background: linear-gradient(180deg, #cfa04a 0%, #875e1f 100%);
+}
+
+.amber-gradient-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #e4b55c 0%, #a07229 100%);
+}
+
+.gold-glow-hover:hover:not(:disabled) {
+  box-shadow: 0 0 15px rgba(230, 190, 101, 0.4);
+}
+
