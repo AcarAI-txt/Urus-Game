@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Check, Dices, Lock, Play, Plus, RefreshCw, Shield, Trophy, Users, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Clock, Dices, Loader2, Lock, Play, Plus, RefreshCw, Shield, Trophy, Users, X, Zap } from "lucide-react";
+import { generateQuickMatchRoster, type QuickMatchOpponentSlot } from "../../ambientLobbies";
 import { AI_PROFILE_BY_ID, AI_ROSTER, DOCTRINE_COLORS, pickRandomAiProfiles, type AiDoctrine } from "../../aiEngine";
 import { getAvatarById } from "../../avatarsData";
 import type { PublicLobbySummary } from "../../multiplayer";
@@ -335,21 +336,194 @@ export function QuickMatchSubView({
   nameOk,
   avatarId,
   connecting,
-  onQuickMatch,
+  realWaitingRooms,
+  onJoinRoom,
+  onQuickMatchSimulated,
 }: {
   playerName: string;
   nameOk: boolean;
   avatarId: string;
   connecting: boolean;
-  onQuickMatch: (playerName: string, mode: "normal", maxPlayers?: CapacityOption, avatarId?: string) => void;
+  realWaitingRooms: PublicLobbySummary[];
+  onJoinRoom: (code: string, playerName: string, avatarId?: string) => void;
+  onQuickMatchSimulated: (
+    playerName: string,
+    maxPlayers: CapacityOption,
+    avatarId: string,
+    roster: QuickMatchOpponentSlot[],
+  ) => void;
 }) {
   const [capacity, setCapacity] = useState<CapacityOption>(4);
+  const [queue, setQueue] = useState<{
+    cap: CapacityOption;
+    roster: QuickMatchOpponentSlot[];
+    totalWaitSec: number;
+    estLabel: string;
+    elapsedSec: number;
+    joinThresholds: number[];
+    matched: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!queue) return;
+    if (queue.matched) {
+      const enterTid = window.setTimeout(() => {
+        onQuickMatchSimulated(playerName, queue.cap, avatarId, queue.roster);
+      }, 1100);
+      return () => window.clearTimeout(enterTid);
+    }
+    const tickTid = window.setInterval(() => {
+      setQueue((prev) => {
+        if (!prev) return null;
+        const nextElapsed = prev.elapsedSec + 1;
+        if (nextElapsed >= prev.totalWaitSec) {
+          return { ...prev, elapsedSec: nextElapsed, matched: true };
+        }
+        return { ...prev, elapsedSec: nextElapsed };
+      });
+    }, 1000);
+    return () => window.clearInterval(tickTid);
+  }, [queue, playerName, avatarId, onQuickMatchSimulated]);
+
+  const startQueue = () => {
+    if (!nameOk || connecting) return;
+    // Eğer sunucuda bekleyen gerçek bir açık lobi varsa doğrudan ona bağlan
+    const realMatch = realWaitingRooms.find(
+      (r) => !r.started && r.mode === "normal" && r.maxPlayers === capacity && r.playerCount < r.maxPlayers,
+    );
+    if (realMatch) {
+      onJoinRoom(realMatch.code, playerName, avatarId);
+      return;
+    }
+
+    const roster = generateQuickMatchRoster(capacity, playerName, avatarId);
+    // Değişken gerçekçi bekleme süresi: genelde 20-45 sn, bazen 55-82 sn (maks 1.30 dk)
+    const r = Math.random();
+    const totalWaitSec =
+      r < 0.25
+        ? 16 + Math.floor(Math.random() * 8) // 16-23 sn
+        : r < 0.78
+          ? 24 + Math.floor(Math.random() * 20) // 24-43 sn
+          : 46 + Math.floor(Math.random() * 34); // 46-79 sn (< 90 sn)
+
+    const estLabel =
+      totalWaitSec <= 28 ? "30–40 sn" : totalWaitSec <= 48 ? "30–50 sn" : "45–75 sn";
+
+    // Oyuncuların kuyruğa parça parça katılma zamanları
+    const joinThresholds = roster.map((_, idx) =>
+      Math.max(2, Math.round(((idx + 1) / (roster.length + 0.4)) * totalWaitSec)),
+    );
+
+    setQueue({
+      cap: capacity,
+      roster,
+      totalWaitSec,
+      estLabel,
+      elapsedSec: 0,
+      joinThresholds,
+      matched: false,
+    });
+  };
 
   const options: { cap: CapacityOption; title: string; desc: string; recommended?: boolean }[] = [
     { cap: 3, title: "3 Kişilik", desc: "Hızlı tempolu, yakın düellolu sefer" },
     { cap: 4, title: "4 Kişilik", desc: "Klasik dengeli URUŞ kurultayı", recommended: true },
     { cap: 5, title: "5 Kişilik", desc: "Geniş harita, kalabalık ittifak ve ihanet" },
   ];
+
+  if (queue) {
+    const joinedRivals = queue.roster.filter((_, idx) => queue.elapsedSec >= queue.joinThresholds[idx]);
+    const filledCount = Math.min(queue.cap, 1 + joinedRivals.length);
+    const myAv = getAvatarById(avatarId);
+    const mins = String(Math.floor(queue.elapsedSec / 60)).padStart(2, "0");
+    const secs = String(queue.elapsedSec % 60).padStart(2, "0");
+
+    return (
+      <section className="view-enter mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-2xl bg-stone-950/90 p-5 backdrop-blur-md gilded-border-active shadow-2xl sm:p-6">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <div className="relative flex h-14 w-14 items-center justify-center rounded-full border border-amber-400/60 bg-amber-950/60 text-amber-300 shadow-[0_0_25px_rgba(245,158,11,0.28)]">
+            {queue.matched ? <Check className="h-7 w-7 text-emerald-400" /> : <Loader2 className="h-7 w-7 animate-spin" />}
+          </div>
+          <h2 className="font-cinzel text-lg font-bold tracking-wider text-amber-100">
+            {queue.matched ? "Eşleşme Bulundu! Masaya Geçiliyor..." : `${queue.cap} Kişilik Oyun Aranıyor...`}
+          </h2>
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-stone-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-stone-900 px-3 py-1">
+              <Clock className="h-3.5 w-3.5 text-amber-300" />
+              Geçen: <strong className="font-mono text-amber-200">{mins}:{secs}</strong>
+            </span>
+            <span className="rounded-full border border-stone-800 bg-stone-900 px-3 py-1 text-stone-400">
+              Tahmini Süre: <strong className="text-stone-200">{queue.estLabel}</strong>
+            </span>
+            <span className="rounded-full border border-emerald-500/40 bg-emerald-950/50 px-3 py-1 font-bold text-emerald-300">
+              {filledCount} / {queue.cap} Kağan
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {/* Kendi koltuğun */}
+          <div className="flex items-center gap-2.5 rounded-xl border border-amber-400/70 bg-amber-950/35 p-2.5">
+            <img src={myAv.img} alt={playerName} className="h-10 w-10 shrink-0 rounded-lg border border-amber-400 object-cover object-top" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-cinzel text-xs font-bold text-amber-100">{playerName}</div>
+              <div className="text-[10px] font-bold text-emerald-400">SEN · Hazır</div>
+            </div>
+          </div>
+
+          {queue.roster.map((slot, idx) => {
+            const joined = queue.matched || queue.elapsedSec >= queue.joinThresholds[idx];
+            if (!joined) {
+              return (
+                <div
+                  key={slot.seat}
+                  className="flex items-center gap-2.5 rounded-xl border border-dashed border-stone-800 bg-stone-900/40 p-2.5"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-stone-800 bg-stone-900 text-stone-600">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-cinzel text-xs font-semibold text-stone-500">Oyuncu Aranıyor...</div>
+                    <div className="text-[10px] text-stone-600">Masa koltuğu bekleniyor</div>
+                  </div>
+                </div>
+              );
+            }
+            const av = getAvatarById(slot.avatarId);
+            return (
+              <div
+                key={slot.seat}
+                className="view-enter flex items-center gap-2.5 rounded-xl border border-emerald-500/45 bg-stone-900/85 p-2.5"
+              >
+                <img src={av.img} alt={slot.name} className="h-10 w-10 shrink-0 rounded-lg border border-amber-500/40 object-cover object-top" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate font-cinzel text-xs font-bold text-amber-100">{slot.name}</span>
+                    {slot.isVisibleAi && (
+                      <span className="rounded border border-cyan-500/45 bg-cyan-950/70 px-1 py-0.2 text-[9px] font-bold text-cyan-200">
+                        Tengrî YZ
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-emerald-300">Masaya Katıldı</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {!queue.matched && (
+          <button
+            type="button"
+            onClick={() => setQueue(null)}
+            className="press-feedback flex items-center justify-center gap-1.5 rounded-xl border border-rose-600/50 bg-rose-950/55 py-2.5 font-cinzel text-xs font-bold text-rose-200 hover:bg-rose-900/75"
+          >
+            <X className="h-4 w-4" /> Aramayı İptal Et
+          </button>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="view-enter mx-auto flex w-full max-w-2xl flex-col gap-5 rounded-2xl bg-stone-950/90 p-5 backdrop-blur-md gilded-border shadow-2xl sm:p-6">
@@ -359,7 +533,7 @@ export function QuickMatchSubView({
         </div>
         <h2 className="font-cinzel text-lg font-bold text-amber-100">Hızlı Maç • Kağan Sayısını Seç</h2>
         <p className="mt-1 text-xs text-stone-400">
-          Önce masanın kaç kişilik olacağını seç, ardından açık bir odaya anında eşleş.
+          Önce masanın kaç kişilik olacağını seç, ardından eşleşme sırasına katıl.
         </p>
       </div>
 
@@ -393,11 +567,11 @@ export function QuickMatchSubView({
       <button
         type="button"
         disabled={!nameOk || connecting}
-        onClick={() => nameOk && onQuickMatch(playerName, "normal", capacity, avatarId)}
+        onClick={startQueue}
         className="amber-gradient-btn press-feedback flex items-center justify-center gap-2 rounded-xl py-3.5 font-cinzel text-sm font-bold tracking-wider text-black shadow-lg disabled:cursor-not-allowed disabled:opacity-45 gold-glow-hover"
       >
         <Zap className="h-4 w-4" />
-        {connecting ? "EŞLEŞİLİYOR..." : `${capacity} KİŞİLİK HIZLI EŞLEŞMEYİ BAŞLAT`}
+        {connecting ? "BAĞLANILIYOR..." : `${capacity} KİŞİLİK HIZLI EŞLEŞMEYİ BAŞLAT`}
       </button>
     </section>
   );

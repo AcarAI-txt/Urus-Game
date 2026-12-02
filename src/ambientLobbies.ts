@@ -757,3 +757,99 @@ export function applyAmbientMatchStageSnapshot(
   const turn = activeSeats[Math.floor(Math.random() * activeSeats.length)] ?? activeSeats[0];
   return { round: ambient.matchRound, bankPool, turn, logs };
 }
+
+export interface QuickMatchOpponentSlot {
+  seat: number;
+  name: string;
+  avatarId: string;
+  aiProfileId: string;
+  isVisibleAi: boolean; // false -> gerçek oyuncu gibi görünür (YZ rozeti gizli), true -> Tengrî YZ olarak görünür
+}
+
+/**
+ * Hızlı Maç eşleşmesi için gerçekçi rakip kadrosu üretir:
+ * - Bazen tamamı gerçek nickli (0 YZ rozeti)
+ * - Bazen 1-2 gerçek + 1-2 Tengrî YZ karışımı
+ */
+export function generateQuickMatchRoster(capacity: 3 | 4 | 5, humanName: string, humanAvatarId: string): QuickMatchOpponentSlot[] {
+  const rivalSeats = capacity === 3 ? [0, 1] : capacity === 4 ? [0, 1, 2] : [0, 1, 2, 4];
+  const blendRoll = Math.random();
+
+  // Kaç koltuğun açıkça YZ görüneceğini seç (çoğunlukla 0 veya 1, 5 kişilikte bazen 2)
+  let visibleAiCount = 0;
+  if (blendRoll < 0.45) {
+    visibleAiCount = 0; // Tamamı gerçek görünümlü!
+  } else if (blendRoll < 0.8) {
+    visibleAiCount = 1; // Örn: 2 gerçek + 1 YZ veya 3 gerçek + 1 YZ
+  } else {
+    visibleAiCount = capacity >= 5 ? 2 : Math.min(2, rivalSeats.length - 1);
+  }
+
+  const usedNames = new Set<string>([humanName.trim().toLocaleLowerCase("tr-TR")]);
+  const usedAvatars = new Set<string>([humanAvatarId]);
+  const aiFlags = rivalSeats.map((_, idx) => idx < visibleAiCount);
+  // Karıştır ki YZ her zaman aynı koltukta olmasın
+  for (let i = aiFlags.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [aiFlags[i], aiFlags[j]] = [aiFlags[j], aiFlags[i]];
+  }
+
+  const slots: QuickMatchOpponentSlot[] = [];
+  for (let i = 0; i < rivalSeats.length; i++) {
+    const seat = rivalSeats[i];
+    const isVisAi = aiFlags[i];
+
+    // Her koltuğa farklı bir AI kişiliği seç
+    const profCandidates = AI_ROSTER.filter((p) => !usedAvatars.has(p.avatarId));
+    const prof = (profCandidates.length > 0 ? profCandidates : AI_ROSTER)[
+      Math.floor(Math.random() * (profCandidates.length > 0 ? profCandidates.length : AI_ROSTER.length))
+    ];
+
+    if (isVisAi) {
+      usedAvatars.add(prof.avatarId);
+      usedNames.add(prof.name.toLocaleLowerCase("tr-TR"));
+      slots.push({
+        seat,
+        name: prof.name,
+        avatarId: prof.avatarId,
+        aiProfileId: prof.id,
+        isVisibleAi: true,
+      });
+    } else {
+      // Gerçekçi oyuncu nicki seç (%52 trol, %42 normal, %6 anime)
+      const r = Math.random();
+      const pool =
+        r < 0.52
+          ? Math.random() < 0.45
+            ? BACKBONE_TROLL_NICKNAMES
+            : EXTRA_TROLL_NICKNAMES
+          : r < 0.94
+            ? NORMAL_NICKNAMES
+            : ANIME_NICKNAMES;
+
+      let nick = pool[Math.floor(Math.random() * pool.length)] || `kağan${seat}`;
+      let guard = 0;
+      while (usedNames.has(nick.toLocaleLowerCase("tr-TR")) && guard < 20) {
+        nick = TROLL_NICKNAMES[Math.floor(Math.random() * TROLL_NICKNAMES.length)] || `oyuncu${seat}${guard}`;
+        guard++;
+      }
+      usedNames.add(nick.toLocaleLowerCase("tr-TR"));
+
+      const avCandidates = TURKISH_AVATARS.filter((a) => !usedAvatars.has(a.id));
+      const av = (avCandidates.length > 0 ? avCandidates : TURKISH_AVATARS)[
+        Math.floor(Math.random() * (avCandidates.length > 0 ? avCandidates.length : TURKISH_AVATARS.length))
+      ];
+      usedAvatars.add(av.id);
+
+      slots.push({
+        seat,
+        name: nick,
+        avatarId: av.id,
+        aiProfileId: prof.id,
+        isVisibleAi: false,
+      });
+    }
+  }
+
+  return slots;
+}

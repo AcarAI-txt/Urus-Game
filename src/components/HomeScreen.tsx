@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft, Bot, GraduationCap, Layers, Lock, LogOut, MessageSquarePlus, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
+import type { QuickMatchOpponentSlot } from "../ambientLobbies";
 import { AI_ROSTER } from "../aiEngine";
 import { getAvatarById } from "../avatarsData";
 import { validatePlayerName } from "../nameFilter";
@@ -42,6 +43,12 @@ interface HomeScreenProps {
   onJoinRoom: (code: string, playerName: string, avatarId?: string) => void;
   onSpectateRoom?: (code: string) => void;
   onQuickMatch: (playerName: string, mode: GameMode, maxPlayers?: CapacityOption, avatarId?: string) => void;
+  onQuickMatchSimulated?: (
+    playerName: string,
+    maxPlayers: CapacityOption,
+    avatarId: string,
+    roster: QuickMatchOpponentSlot[],
+  ) => void;
   onToggleAiFill: (fillWithAi: boolean) => void;
   onShuffleRoomAi?: () => void;
   onStartMultiplayer: () => void;
@@ -77,7 +84,8 @@ export function HomeScreen({
   onCreateRoom,
   onJoinRoom,
   onSpectateRoom,
-  onQuickMatch,
+  onQuickMatch: _onQuickMatch,
+  onQuickMatchSimulated,
   onToggleAiFill,
   onShuffleRoomAi,
   onStartMultiplayer,
@@ -323,25 +331,25 @@ export function HomeScreen({
                 )}
               </div>
 
-              {/* 4 TEMEL OYUN MODU KARTI */}
+              {/* 4 TEMEL OYUN MODU KARTI (Hızlı Maç Ana Mod Olarak İlk Sırada) */}
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <button
                   type="button"
-                  onClick={() => openMode("lobbies")}
-                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-stone-950/85 p-5 text-left backdrop-blur-md gilded-border"
+                  onClick={() => openMode("quick")}
+                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-b from-amber-950/35 to-stone-950/90 p-5 text-left backdrop-blur-md gilded-border-active"
                 >
                   <div className="flex w-full items-center justify-between">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-950/45 text-emerald-300">
-                      <Users className="h-5 w-5" />
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/20 text-amber-200">
+                      <Zap className="h-5 w-5" />
                     </div>
-                    <span className="rounded-full border border-emerald-500/45 bg-emerald-950/75 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                      {publicLobbies.length} AÇIK
+                    <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+                      3–5 KİŞİ
                     </span>
                   </div>
                   <div>
-                    <h3 className="font-cinzel text-base font-bold tracking-wider text-amber-100">Lobiler</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-stone-400">
-                      Açık odalara katıl, yeni lobi kur veya özel kodla arkadaşının masasına otur.
+                    <h3 className="font-cinzel text-base font-bold tracking-wider text-amber-200">Hızlı Maç</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-stone-300">
+                      Kişi sayısını seç ve doğrudan canlı eşleşme sırasına gir.
                     </p>
                   </div>
                 </button>
@@ -391,21 +399,21 @@ export function HomeScreen({
 
                 <button
                   type="button"
-                  onClick={() => openMode("quick")}
-                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-b from-amber-950/35 to-stone-950/90 p-5 text-left backdrop-blur-md gilded-border-active"
+                  onClick={() => openMode("lobbies")}
+                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-stone-950/85 p-5 text-left backdrop-blur-md gilded-border"
                 >
                   <div className="flex w-full items-center justify-between">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/20 text-amber-200">
-                      <Zap className="h-5 w-5" />
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-950/45 text-emerald-300">
+                      <Users className="h-5 w-5" />
                     </div>
-                    <span className="rounded-full border border-amber-400/50 bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
-                      3–5 KİŞİ
+                    <span className="rounded-full border border-emerald-500/45 bg-emerald-950/75 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      {publicLobbies.length} AÇIK
                     </span>
                   </div>
                   <div>
-                    <h3 className="font-cinzel text-base font-bold tracking-wider text-amber-200">Hızlı Maç</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-stone-300">
-                      Kişi sayısını seç ve beklemeden sıradaki açık masaya katıl.
+                    <h3 className="font-cinzel text-base font-bold tracking-wider text-amber-100">Lobiler</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-stone-400">
+                      Açık odalara katıl, yeni lobi kur veya özel kodla arkadaşının masasına otur.
                     </p>
                   </div>
                 </button>
@@ -455,7 +463,13 @@ export function HomeScreen({
                   nameOk={nameCheck.ok}
                   avatarId={selectedAvatarId}
                   connecting={connecting}
-                  onQuickMatch={onQuickMatch}
+                  realWaitingRooms={publicLobbies.filter((r) => !("isAmbient" in r))}
+                  onJoinRoom={onJoinRoom}
+                  onQuickMatchSimulated={(pName, cap, avId, roster) =>
+                    onQuickMatchSimulated
+                      ? onQuickMatchSimulated(pName, cap, avId, roster)
+                      : _onQuickMatch(pName, "normal", cap, avId)
+                  }
                 />
               )}
             </div>

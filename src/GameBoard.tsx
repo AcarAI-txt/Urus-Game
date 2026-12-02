@@ -73,6 +73,7 @@ import {
   applyAmbientMatchStageSnapshot,
   refreshAmbientLobbies,
   type AmbientLobbyEntry,
+  type QuickMatchOpponentSlot,
 } from "./ambientLobbies";
 import { recordLocalCardPlay } from "./playerStats";
 import { Die, faceRotation } from "./Dice";
@@ -364,6 +365,7 @@ export function GameBoard() {
   const [publicLobbies, setPublicLobbies] = useState<PublicLobbySummary[]>([]);
   const [ambientLobbies, setAmbientLobbies] = useState<AmbientLobbyEntry[]>(() => refreshAmbientLobbies([]));
   const [ambientRoomCode, setAmbientRoomCode] = useState<string | null>(null);
+  const [quickMaskedSeats, setQuickMaskedSeats] = useState<Record<number, boolean>>({});
   const [wsUrl, setWsUrl] = useState<string>(() => getDefaultWsUrl());
   const [mpConnected, setMpConnected] = useState(false);
   const [mpConnecting, setMpConnecting] = useState(false);
@@ -5271,8 +5273,11 @@ export function GameBoard() {
       }
       if (opts.tutorialSetup) {
         const normalPool = cityIds.filter((id) => !hFresh.includes(id));
-        if (normalPool[0] !== undefined) oFresh[normalPool[0]].owner = 0;
+        if (hFresh[0] !== undefined) oFresh[hFresh[0]].owner = opts.tutorialStartTurn;
         if (normalPool[1] !== undefined) oFresh[normalPool[1]].owner = opts.tutorialStartTurn;
+        if (normalPool[2] !== undefined) oFresh[normalPool[2]].owner = opts.tutorialStartTurn;
+        if (hFresh[1] !== undefined) oFresh[hFresh[1]].owner = 0;
+        if (normalPool[0] !== undefined) oFresh[normalPool[0]].owner = 0;
       }
       initTurn = opts.tutorialStartTurn;
     }
@@ -9395,6 +9400,7 @@ export function GameBoard() {
 
   async function handleCreateRoom(opts: CreateRoomOptions) {
     setAmbientRoomCode(null);
+    setQuickMaskedSeats({});
     const { playerName, fillWithAi, mode = "normal", isPublic = true, maxPlayers = 4, title, avatarId } = opts;
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
@@ -9422,6 +9428,7 @@ export function GameBoard() {
 
   async function handleJoinRoom(code: string, playerName: string, avatarId?: string) {
     setAmbientRoomCode(null);
+    setQuickMaskedSeats({});
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
     persistPreferredName(playerName);
@@ -9444,6 +9451,7 @@ export function GameBoard() {
     setLobbyOpen(false);
     setShowHome(false);
     setAmbientRoomCode(ambient.code);
+    setQuickMaskedSeats({});
 
     const activeMap: Record<number, boolean> = { 0: false, 1: false, 2: false, 3: false, 4: false };
     const aiMap: Record<number, boolean> = { 0: false, 1: false, 2: false, 3: false, 4: false };
@@ -9491,6 +9499,7 @@ export function GameBoard() {
 
   async function handleQuickMatch(playerName: string, mode: GameMode, maxPlayers: CapacityOption = 4, avatarId?: string) {
     setAmbientRoomCode(null);
+    setQuickMaskedSeats({});
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = false;
     persistPreferredName(playerName);
@@ -9531,8 +9540,58 @@ export function GameBoard() {
     }
   }
 
+  function handleStartQuickAmbientMatch(
+    playerName: string,
+    maxPlayers: CapacityOption,
+    avatarId: string,
+    roster: QuickMatchOpponentSlot[],
+  ) {
+    setTutorialStep(null);
+    setAmbientRoomCode(null);
+    intentionalLeaveRef.current = true;
+    clearMpSession();
+    persistPreferredName(playerName);
+    if (avatarId) handleChangeAvatar(avatarId);
+    if (roomInfo) handleLeaveRoom();
+    setMpRole("solo");
+    setMpSeat(3);
+    setGameMode("normal");
+    setLobbyOpen(false);
+    setShowHome(false);
+
+    const activeMap: Record<number, boolean> = { 0: false, 1: false, 2: false, 3: true, 4: false };
+    const aiMap: Record<number, boolean> = { 0: false, 1: false, 2: false, 3: false, 4: false };
+    const maskedMap: Record<number, boolean> = {};
+    const names: Record<number, string> = { 3: playerName };
+    const avatarIds: Record<number, string> = { 3: avatarId || preferredAvatarId };
+    const aiProfileIds: Record<number, string> = { 3: avatarId || preferredAvatarId };
+
+    for (const slot of roster) {
+      activeMap[slot.seat] = true;
+      aiMap[slot.seat] = true;
+      names[slot.seat] = slot.name;
+      avatarIds[slot.seat] = slot.avatarId;
+      aiProfileIds[slot.seat] = slot.aiProfileId;
+      if (!slot.isVisibleAi) {
+        maskedMap[slot.seat] = true;
+      }
+    }
+
+    setQuickMaskedSeats(maskedMap);
+    const rivalNames = roster.map((s) => s.name).join(" · ");
+    newGame({
+      names,
+      avatarIds,
+      aiProfileIds,
+      activeMap,
+      aiMap,
+      initialLog: `⚡ Hızlı Maç (${maxPlayers} Kişi) başladı! Oyuncular: ${playerName} · ${rivalNames}`,
+    });
+  }
+
   function handleLeaveRoom() {
     setAmbientRoomCode(null);
+    setQuickMaskedSeats({});
     intentionalLeaveRef.current = true;
     clearMpSession();
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -9547,6 +9606,7 @@ export function GameBoard() {
 
   function handleReturnHome() {
     setAmbientRoomCode(null);
+    setQuickMaskedSeats({});
     setTutorialStep(null);
     if (mpRole === "spectator") {
       intentionalLeaveRef.current = true;
@@ -9574,6 +9634,7 @@ export function GameBoard() {
   function handleStartTutorial(playerName: string, avatarId?: string) {
     const chosenAvatar = avatarId ?? preferredAvatarId;
     setAmbientRoomCode(null);
+    setQuickMaskedSeats({});
     intentionalLeaveRef.current = true;
     clearMpSession();
     persistPreferredName(playerName);
@@ -9623,6 +9684,7 @@ export function GameBoard() {
   function handleStartAiSolo(playerName: string, selectedAiIds?: string[], avatarId?: string) {
     setTutorialStep(null);
     setAmbientRoomCode(null);
+    setQuickMaskedSeats({});
     const chosenAvatar = avatarId ?? preferredAvatarId;
     intentionalLeaveRef.current = true;
     clearMpSession();
@@ -11827,7 +11889,7 @@ export function GameBoard() {
                       {p.name.split(" ")[0]}
                     </span>
                     <span className="ml-auto shrink-0 text-[0.48rem] text-stone-400">
-                      {isAmbientWatch ? "OYN" : aiPlayers[p.id] ? "YZ" : p.id === mySeat ? "SEN" : "RKP"}
+                      {isAmbientWatch ? "OYN" : aiPlayers[p.id] ? (quickMaskedSeats[p.id] ? "RKP" : "YZ") : p.id === mySeat ? "SEN" : "RKP"}
                     </span>
                   </div>
                   <div className="mt-0.5 flex w-full items-center justify-between text-[0.52rem] text-amber-200/90">
@@ -12538,6 +12600,7 @@ export function GameBoard() {
         mySeat={mySeat}
         activeSeats={activeSeats}
         hideAiBadges={isAmbientWatch}
+        maskedAiSeats={quickMaskedSeats}
         onOpenCatalog={() => setLocalOverlay("catalog")}
         onOpenGraveyard={() => setLocalOverlay("graveyardView")}
         onPreviewCard={setPreviewCardId}
@@ -12649,6 +12712,7 @@ export function GameBoard() {
           onJoinRoom={handleJoinRoom}
           onSpectateRoom={handleSpectateRoom}
           onQuickMatch={handleQuickMatch}
+          onQuickMatchSimulated={handleStartQuickAmbientMatch}
           onToggleAiFill={handleToggleAiFill}
           onShuffleRoomAi={handleShuffleRoomAi}
           onStartMultiplayer={handleStartMultiplayer}
@@ -12659,14 +12723,29 @@ export function GameBoard() {
         />
       )}
 
-      {!showHome && tutorialStep !== null && (
-        <TutorialCoach
-          step={tutorialStep}
-          onStepChange={(next) => setTutorialStep(next)}
-          onExitToMenu={handleReturnHome}
-          onFinishContinue={() => setTutorialStep(null)}
-        />
-      )}
+      {!showHome && tutorialStep !== null && (() => {
+        const tutMe = players[mySeat] ?? players[3];
+        const tutOpp = players.find((p) => p.id !== tutMe.id && activeSeats[p.id] !== false) ?? players[0];
+        const tutMyHoly = holy.filter((cid) => owners[cid]?.owner === tutMe.id).length;
+        const tutMyNormal = cityIds.filter((cid) => !holy.includes(cid) && owners[cid]?.owner === tutMe.id).length;
+        const tutOppHoly = holy.filter((cid) => owners[cid]?.owner === tutOpp.id).length;
+        return (
+          <TutorialCoach
+            step={tutorialStep}
+            onStepChange={(next) => setTutorialStep(next)}
+            onExitToMenu={handleReturnHome}
+            onFinishContinue={() => setTutorialStep(null)}
+            player={tutMe}
+            opponent={tutOpp}
+            myHolyCount={tutMyHoly}
+            myNormalCount={tutMyNormal}
+            oppHolyCount={tutOppHoly}
+            phase={phase}
+            isMyTurn={humanTurn}
+            onPreviewCard={setPreviewCardId}
+          />
+        );
+      })()}
 
       {lobbyOpen && (
         <LobbyModal
