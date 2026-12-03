@@ -111,6 +111,7 @@ export type DuelModal = {
   bamsiPicked?: number[];
   cerberusDice?: number[];
   cerberusPicked?: number[];
+  defThreeDiceSource?: "cerberus" | "alparslan";
 };
 
 export type WendigoModal = {

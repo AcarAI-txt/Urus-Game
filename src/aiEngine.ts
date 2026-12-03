@@ -529,9 +529,6 @@ export function pickAiTurnCard(
         else priority = 68;
       } else if (cid === "yeni-rest") {
         priority = prof.doctrine !== "ultra_aggressive" || pl.soldiers < players[leader].soldiers ? 76 : 25;
-      } else if (cid === "yeni-cengizhan" && getRivalCities(actorId, owners).length > 0 && pl.soldiers >= 300) {
-        if (prof.doctrine === "otk_hoarder" && !otkUnleashed) priority = 0;
-        else priority = prof.doctrine === "ultra_aggressive" ? 90 : 78;
       } else if (cid === "yeni-goklerin-sadik-kanadi" && getRivalCities(actorId, owners).length > 0 && pl.soldiers >= 360) {
         if (prof.doctrine === "otk_hoarder" && !otkUnleashed) priority = 0;
         else priority = 80;
