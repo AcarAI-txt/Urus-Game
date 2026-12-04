@@ -282,6 +282,7 @@ export function GameBoard() {
   const [stagedCards, setStagedCards] = useState<StagedCardEntry[]>([]);
   const stagedCardsRef = useRef<StagedCardEntry[]>(stagedCards);
   stagedCardsRef.current = stagedCards;
+  const pendingStageNoteRef = useRef<{ uid: number; at: number } | null>(null);
   const [cornerCards, setCornerCards] = useState<(StagedCardEntry & { expiresAt: number })[]>([]);
   const [dismissedCardUids, setDismissedCardUids] = useState<number[]>([]);
   const prevStagedUidsRef = useRef<Map<number, StagedCardEntry>>(new Map());
@@ -611,7 +612,23 @@ export function GameBoard() {
       blockerCardName: blockerCard?.name,
     });
   };
-  const addLog = (text: string) => setLog((l) => [{ id: ++logId.current, text }, ...l].slice(0, 18));
+  const addLog = (text: string) => {
+    setLog((l) => [{ id: ++logId.current, text }, ...l].slice(0, 18));
+    const pending = pendingStageNoteRef.current;
+    if (
+      pending &&
+      Date.now() - pending.at < 6000 &&
+      !/^(⏱️|🎲|📢|🔄 Tur |Sıra )/.test(text) &&
+      !text.includes("süresi doldu") &&
+      !text.includes("zar attı:") &&
+      !text.includes("zar seçiyor")
+    ) {
+      pendingStageNoteRef.current = null;
+      const uid = pending.uid;
+      setStagedCards((prev) => prev.map((c) => (c.uid === uid ? { ...c, note: text } : c)));
+      setCornerCards((prev) => prev.map((c) => (c.uid === uid ? { ...c, note: text } : c)));
+    }
+  };
   const syncPiles = () => {
     setDeckSize(deckRef.current.length);
     setGrave([...graveRef.current]);
@@ -788,6 +805,12 @@ export function GameBoard() {
 
     setCardHold(true);
     later(() => setCardHold(false), 900);
+
+    if (!note || note.startsWith("⚔️ Savaş İçi Kart:") || note.startsWith("🎯 ")) {
+      pendingStageNoteRef.current = { uid, at: Date.now() };
+    } else {
+      pendingStageNoteRef.current = null;
+    }
 
     setStagedCards((prev) => [...prev, { uid, cardId, playerId, role: effectiveRole, status: "entering", warPinned, note }]);
     later(() => {
@@ -1052,7 +1075,7 @@ export function GameBoard() {
     const role = reactionStackRef.current.length > 0 ? "reaction" : "primary";
 
     if (forbidRedX) {
-      stageCard(caster, cardId, role, 3000);
+      stageCard(caster, cardId, role, 3000, targetHint);
       onAllow();
       return;
     }
@@ -1089,12 +1112,12 @@ export function GameBoard() {
             .map((p) => p.id);
 
     if (eligibleRivals.length === 0) {
-      stageCard(caster, cardId, role, 3000);
+      stageCard(caster, cardId, role, 3000, resolvedHint);
       onAllow();
       return;
     }
 
-    stageCard(caster, cardId, role, 3000);
+    stageCard(caster, cardId, role, 3000, resolvedHint);
     reactionStackRef.current.push({ caster, cardId, onAllow, onNegated, onReflect });
     setModal({ kind: "cardReaction", caster, cardId, eligibleRivals, targetHint: resolvedHint });
     setPhase("modal");
@@ -2693,7 +2716,7 @@ export function GameBoard() {
         if (w !== null) declareWinner(w);
         else closeAndEnd();
       });
-    });
+    }, undefined, false, undefined, `🎯 Hedef: ${boardData[sq].name}${prevOwner !== null ? ` (${playersRef.current[prevOwner].name})` : ""}`);
   }
 
   function confirmIskan(sq: number, recipientId: number, cardIdx: number) {
@@ -2706,14 +2729,14 @@ export function GameBoard() {
         if (w !== null) declareWinner(w);
         else closeAndEnd();
       });
-    });
+    }, undefined, false, undefined, `🎯 ${playersRef.current[recipientId].name} → ${boardData[sq].name} (Bedava Alım)`);
   }
 
   function confirmVeba(sq: number, cardIdx: number) {
     playWithReaction(turn, cardIdx, () => {
       updateOwners((own) => ({ ...own, [sq]: { ...own[sq], vebaTurns: 3 } }));
       closeAndEnd(`Veba salgını! ${boardData[sq].name} şehrinin kirası 3 tur yarıya düştü.`);
-    });
+    }, undefined, false, undefined, `🎯 Hedef: ${boardData[sq].name} (3 tur yarı kira)`);
   }
 
   function confirmDeprem(sq: number, cardIdx: number) {
@@ -2723,7 +2746,7 @@ export function GameBoard() {
         [sq]: { ...own[sq], owner: null, taht: false, kale: false, kaleBonus: 2, destroyed: true },
       }));
       closeAndEnd(`🌋 Deprem! ${boardData[sq].name} yıkıldı ve oyun sonuna kadar alınamaz!`);
-    });
+    }, undefined, false, undefined, `🎯 Hedef: ${boardData[sq].name} (Kalıcı Yıkım)`);
   }
 
   function confirmYeniceri(sq: number, cardIdx: number) {
@@ -2733,14 +2756,14 @@ export function GameBoard() {
         [sq]: { ...own[sq], owner: null, taht: false, kale: false, kaleBonus: 2 },
       }));
       closeAndEnd(`🔥 Yeniçeri İsyanı! ${boardData[sq].name} sahipsiz kaldı, Taht/Kale yıkıldı.`);
-    });
+    }, undefined, false, undefined, `🎯 Hedef: ${boardData[sq].name}`);
   }
 
   function confirmKuyu(sq: number, cardIdx: number) {
     playWithReaction(turn, cardIdx, () => {
       updateOwners((own) => ({ ...own, [sq]: { ...own[sq], noRentTurns: 2 } }));
       closeAndEnd(`☠️ Kuyu Zehirlenmesi: ${boardData[sq].name} 2 tur kazanç sağlayamaz.`);
-    });
+    }, undefined, false, undefined, `🎯 Hedef: ${boardData[sq].name}`);
   }
 
   function confirmViyana(selected: number[], cardIdx: number) {
@@ -2758,7 +2781,7 @@ export function GameBoard() {
         return copy;
       });
       closeAndEnd(`🏰 Viyana Savunması: ${selected.map((s) => boardData[s].name).join(" ve ")} +3 Kaleye yükseltildi (−${cost} Asker).`);
-    });
+    }, undefined, false, undefined, `🎯 Kale (+3): ${selected.map((s) => boardData[s].name).join(" & ")}`);
   }
 
   function confirmTahtKavgasiTarget(sq: number, cardIdx: number) {
@@ -2766,7 +2789,7 @@ export function GameBoard() {
     if (owner === null) return;
     playWithReaction(turn, cardIdx, () => {
       openModal({ kind: "tahtKavgasiPay", sq, owner, amount: 400 });
-    });
+    }, undefined, false, undefined, `🎯 Hedef Taht: ${boardData[sq].name} (${playersRef.current[owner].name})`);
   }
 
   function resolveTahtKavgasi(sq: number, owner: number, pay: boolean) {
@@ -5801,7 +5824,7 @@ export function GameBoard() {
                           data-mp-act={`react-${rid}-iptal-red`}
                           onClick={mpModalActsRef.current[`react-${rid}-iptal-red`]}
                         >
-                          Red
+                          Red (İptal)
                         </button>
                       )}
                       {hasX && (
@@ -5811,7 +5834,7 @@ export function GameBoard() {
                           data-mp-act={`react-${rid}-iptal-x`}
                           onClick={mpModalActsRef.current[`react-${rid}-iptal-x`]}
                         >
-                          X
+                          X (Yok Et)
                         </button>
                       )}
                       {hasYasak && (
@@ -5821,7 +5844,7 @@ export function GameBoard() {
                           data-mp-act={`react-${rid}-tepki-yasak-ferman`}
                           onClick={mpModalActsRef.current[`react-${rid}-tepki-yasak-ferman`]}
                         >
-                          Yasak
+                          Yasak (Engelle)
                         </button>
                       )}
                       {hasAyna && (
@@ -5831,7 +5854,7 @@ export function GameBoard() {
                           data-mp-act={`react-${rid}-celik-ayna`}
                           onClick={mpModalActsRef.current[`react-${rid}-celik-ayna`]}
                         >
-                          Çelik Ayna
+                          Çelik Ayna (Yansıt)
                         </button>
                       )}
                       {hasTilsim && (
@@ -5841,7 +5864,7 @@ export function GameBoard() {
                           data-mp-act={`react-${rid}-karanlik-tilsim`}
                           onClick={mpModalActsRef.current[`react-${rid}-karanlik-tilsim`]}
                         >
-                          Karanlık Tılsım
+                          Karanlık Tılsım (Yansıt)
                         </button>
                       )}
                     </div>
@@ -7582,6 +7605,29 @@ export function GameBoard() {
       const visibleAtkCards = canControlSeat(atk) ? atkDuelCards : [];
       const visibleDefCards = canControlSeat(def) ? defDuelCards : [];
       const visibleBystanders = bystanders.filter((x) => canControlSeat(x.pid));
+      const duelPlayableItems = [
+        ...visibleAtkCards.map((x) => ({
+          key: `az-${x.idx}`,
+          act: `duel-atk-${x.idx}`,
+          ownerId: atk,
+          card: x.card,
+          isBlood: false,
+        })),
+        ...visibleDefCards.map((x) => ({
+          key: `dz-${x.idx}`,
+          act: `duel-def-${x.idx}`,
+          ownerId: def,
+          card: x.card,
+          isBlood: false,
+        })),
+        ...visibleBystanders.map((x) => ({
+          key: `m-${x.pid}-${x.idx}`,
+          act: `duel-mid-${x.pid}-${x.idx}`,
+          ownerId: x.pid,
+          card: x.card,
+          isBlood: true,
+        })),
+      ];
       const curRoller = step === 0 || step === 2 ? atk : def;
 
       const column = (pi: number, label: string, vals: (number | undefined)[], bonus: number, total: number, isDef: boolean) => {
@@ -7986,42 +8032,52 @@ export function GameBoard() {
             !modal.cerberusDice &&
             !modal.piriPendingRoll &&
             !modal.cerenPickFor &&
-            (visibleAtkCards.length > 0 || visibleDefCards.length > 0 || visibleBystanders.length > 0) && (
-            <div className="flex w-full max-w-md max-h-[24dvh] shrink-0 flex-col gap-1 overflow-y-auto rounded border border-amber-500/35 bg-black/45 p-2 text-left">
-              <div className="font-display text-[0.65rem] tracking-wider text-gold uppercase">Kart Oyna (Zar & Müdahale)</div>
-              <div className="flex flex-wrap gap-1.5">
-                {visibleAtkCards.map((x) => (
-                  <button
-                    key={`az-${x.idx}`}
-                    className="btn-rune px-2.5 py-1 text-[0.7rem]"
-                    data-mp-act={`duel-atk-${x.idx}`}
-                    onClick={mpModalActsRef.current[`duel-atk-${x.idx}`]}
-                    title={x.card.text}
+            duelPlayableItems.length > 0 && (
+            <div className="flex w-full max-w-md max-h-[30dvh] shrink-0 flex-col gap-1.5 overflow-y-auto rounded-lg border border-amber-500/40 bg-black/55 p-2 text-left">
+              <div className="font-display text-[0.65rem] tracking-wider text-gold uppercase">
+                Oynanabilir Kartlar ({duelPlayableItems.length})
+              </div>
+              <div className="flex flex-col gap-1.5">
+                {duelPlayableItems.map((item) => (
+                  <div
+                    key={item.key}
+                    className={`flex items-center gap-2 rounded-md border p-1.5 shadow ${
+                      item.isBlood
+                        ? "border-rose-500/45 bg-rose-950/35"
+                        : "border-amber-500/35 bg-stone-950/90"
+                    }`}
                   >
-                    {players[atk].name.split(" ")[0]}: {x.card.name}
-                  </button>
-                ))}
-                {visibleDefCards.map((x) => (
-                  <button
-                    key={`dz-${x.idx}`}
-                    className="btn-rune px-2.5 py-1 text-[0.7rem]"
-                    data-mp-act={`duel-def-${x.idx}`}
-                    onClick={mpModalActsRef.current[`duel-def-${x.idx}`]}
-                    title={x.card.text}
-                  >
-                    {players[def].name.split(" ")[0]}: {x.card.name}
-                  </button>
-                ))}
-                {visibleBystanders.map((x) => (
-                  <button
-                    key={`m-${x.pid}-${x.idx}`}
-                    className="btn-rune btn-blood px-2.5 py-1 text-[0.7rem]"
-                    data-mp-act={`duel-mid-${x.pid}-${x.idx}`}
-                    onClick={mpModalActsRef.current[`duel-mid-${x.pid}-${x.idx}`]}
-                    title={x.card.text}
-                  >
-                    {players[x.pid].name.split(" ")[0]}: {x.card.name}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewCardId(item.card.id)}
+                      className="shrink-0 focus:outline-none"
+                      title="Kartı büyütmek için dokun"
+                    >
+                      <CardThumb card={item.card} size="sm" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1 font-display text-[0.72rem] font-bold text-amber-100">
+                        <span>{item.card.name}</span>
+                        <span
+                          className="rounded px-1 py-px text-[0.54rem] font-semibold text-stone-100"
+                          style={{ background: players[item.ownerId]?.color ? `${players[item.ownerId].color}40` : "rgba(120,113,108,0.4)" }}
+                        >
+                          {players[item.ownerId].name.split(" ")[0]}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[0.62rem] sm:text-[0.66rem] leading-snug text-parchment/90">
+                        {item.card.text}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={`btn-rune shrink-0 px-2.5 py-1.5 text-[0.68rem] font-bold ${item.isBlood ? "btn-blood" : ""}`}
+                      data-mp-act={item.act}
+                      onClick={mpModalActsRef.current[item.act]}
+                    >
+                      Oyna
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -12464,7 +12520,7 @@ export function GameBoard() {
                             <span className="truncate">{fullPlayerName} · {scCard.name}</span>
                           </div>
                           {sc.note ? (
-                            <div className="line-clamp-2 text-[0.54rem] leading-tight text-amber-200/95">
+                            <div className="line-clamp-3 text-[0.58rem] font-medium leading-tight text-amber-200">
                               {sc.note}
                             </div>
                           ) : (
