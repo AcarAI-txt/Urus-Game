@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Castle, Coins, Crown, Flame, Mountain, Scroll, Shield, Skull, Snowflake, Star, Swords, Users, X } from "lucide-react";
 import { DOCTRINE_COLORS, getAiProfile } from "../aiEngine";
 import { getSeatAvatar } from "../avatarsData";
@@ -69,6 +69,8 @@ export function PlayerAvatar({
         <img
           src={imgSrc}
           alt={player.name}
+          decoding="async"
+          loading="lazy"
           className="h-full w-full object-cover object-top"
           onError={() => setImgError(true)}
         />
@@ -116,7 +118,7 @@ interface PlayerSidebarProps {
   onCloseMobile?: () => void;
 }
 
-export function PlayerSidebar({
+export const PlayerSidebar = memo(function PlayerSidebar({
   players,
   aiPlayers,
   owners,
@@ -146,6 +148,18 @@ export function PlayerSidebar({
   const [activeTab, setActiveTab] = useState<SidebarTab>("hanlar");
   const prevSoldiersRef = useRef<Record<number, number>>({});
   const [soldierDeltas, setSoldierDeltas] = useState<Record<number, { delta: number; tick: number }>>({});
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true,
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => setIsDesktopViewport(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   useEffect(() => {
     const updates: Record<number, { delta: number; tick: number }> = {};
@@ -171,6 +185,20 @@ export function PlayerSidebar({
       return () => window.clearTimeout(tid);
     }
   }, [players]);
+
+  const shouldRenderSidebar = isDesktopViewport || mobileOpen;
+  const visibleLogs = useMemo(() => {
+    if (!shouldRenderSidebar || activeTab !== "vakayiname") return [];
+    return log.slice(0, 50).map((l, i) => ({
+      id: l.id,
+      opacity: Math.max(0.62, 1 - i * 0.04),
+      content: renderLogWithCardLinks(l.text, onPreviewCard),
+    }));
+  }, [shouldRenderSidebar, activeTab, log, onPreviewCard]);
+
+  if (!shouldRenderSidebar) {
+    return null;
+  }
 
   const topGraveId = grave.length > 0 ? grave[grave.length - 1] : null;
   const topGraveCard = topGraveId ? cardById(topGraveId) : undefined;
@@ -468,13 +496,13 @@ export function PlayerSidebar({
             <p className="py-6 text-center text-xs text-[#5b3d21]">Henüz sefer kaydı düşülmedi.</p>
           ) : (
             <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden pr-1 text-[0.74rem] leading-snug text-[#2c190a]">
-              {log.map((l, i) => (
+              {visibleLogs.map((entry) => (
                 <li
-                  key={l.id}
+                  key={entry.id}
                   className="border-b border-[#8c6a34]/20 pb-1 last:border-b-0"
-                  style={{ opacity: Math.max(0.62, 1 - i * 0.04) }}
+                  style={{ opacity: entry.opacity }}
                 >
-                  • {renderLogWithCardLinks(l.text, onPreviewCard)}
+                  • {entry.content}
                 </li>
               ))}
             </ul>
@@ -564,17 +592,19 @@ export function PlayerSidebar({
 
   return (
     <>
-      <aside className="sidebar-leather relative z-[2] hidden h-full w-80 shrink-0 flex-col gap-2 overflow-hidden lg:flex">
-        {sidebarContent}
-      </aside>
+      {isDesktopViewport && (
+        <aside className="sidebar-leather relative z-[2] hidden h-full w-80 shrink-0 flex-col gap-2 overflow-hidden lg:flex">
+          {sidebarContent}
+        </aside>
+      )}
 
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/75 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/80 lg:hidden"
           onClick={onCloseMobile}
         >
           <aside
-            className="sidebar-leather modal-slide relative flex h-[100dvh] w-full max-w-[min(100vw,24rem)] flex-col gap-2 overflow-hidden shadow-[0_0_40px_rgba(0,0,0,0.95)]"
+            className="sidebar-leather modal-slide relative flex h-[100dvh] w-full max-w-[min(100vw,24rem)] flex-col gap-2 overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.9)]"
             style={{
               paddingTop: "max(0.75rem, env(safe-area-inset-top))",
               paddingBottom: "max(1.1rem, env(safe-area-inset-bottom))",
@@ -589,4 +619,4 @@ export function PlayerSidebar({
       )}
     </>
   );
-}
+});

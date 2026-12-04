@@ -1485,8 +1485,33 @@ button,
     backdrop-filter: none !important;
   }
 
+  .obsidian-bg {
+    background: linear-gradient(180deg, #130e0b 0%, #090706 100%) !important;
+  }
+
+  .board-frame {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.85) !important;
+  }
+
+  .board-frame.board-war {
+    animation: none !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(239, 68, 68, 0.45) !important;
+  }
+
+  .square {
+    box-shadow: none !important;
+    transition: none !important;
+  }
+
+  .center-stage,
+  .shield-medallion {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72) !important;
+  }
+
   .ember-field,
-  .candle-stage {
+  .candle-stage,
+  .center-crest,
+  .runic-ring-svg {
     display: none !important;
   }
 
@@ -1494,7 +1519,12 @@ button,
   .holy-glow::after,
   .square-akin,
   .square-active,
-  .deck-pulse-ready {
+  .square-battle,
+  .player-active,
+  .deck-pulse-ready,
+  .animate-pulse,
+  .animate-ping,
+  .animate-bounce {
     animation: none !important;
   }
 }

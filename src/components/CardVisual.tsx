@@ -70,6 +70,7 @@ export function CardThumb({ card, size = "sm" }: CardThumbProps) {
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover object-center"
           loading="lazy"
+          decoding="async"
         />
       </div>
     );
@@ -172,7 +173,7 @@ export function FaceUpCard({
       )}
 
       <div
-        className={`relative flex w-full flex-col overflow-hidden rounded-md border-2 bg-gradient-to-b from-[#231912] via-[#17110c] to-[#0e0a07] text-left transition-all ${glowClass}`}
+        className={`relative flex w-full flex-col overflow-hidden rounded-md border-2 bg-gradient-to-b from-[#231912] via-[#17110c] to-[#0e0a07] text-left transition-colors ${glowClass}`}
       >
         {/* Top Clean Illustration Artwork (No Baked-in Card Text) */}
         <div
@@ -185,6 +186,7 @@ export function FaceUpCard({
               onError={() => setImgFailed(true)}
               className="h-full w-full select-none object-cover object-center"
               loading="lazy"
+              decoding="async"
             />
           ) : (
             <>

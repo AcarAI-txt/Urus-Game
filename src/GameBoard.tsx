@@ -12593,9 +12593,7 @@ export function GameBoard() {
                   gridRow: row,
                   gridColumn: col,
                   borderColor: city && !corner ? (ownerColor ?? "oklch(0.5 0.08 75 / 0.25)") : undefined,
-                  backgroundImage: ownerColor
-                    ? `radial-gradient(circle at 50% 35%, color-mix(in oklch, ${ownerColor} 20%, transparent), oklch(0.11 0.012 38 / 0.96))`
-                    : undefined,
+                  backgroundColor: ownerColor ? "rgba(24, 17, 13, 0.96)" : undefined,
                   opacity: city?.destroyed ? 0.35 : undefined,
                 }}
                 onClick={pickable ? () => pickSquare(sq.id) : undefined}
@@ -12605,6 +12603,13 @@ export function GameBoard() {
                 aria-label={pickable ? `${sq.name} karesine ışınlan` : undefined}
                 className={`square relative flex min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden ${corner ? "square-corner" : city ? stripe : ""} ${isAkin ? "square-akin" : ""} ${sq.id === active.position && phase !== "rolling" ? "square-active" : ""} ${isHoly ? "holy-glow" : ""} ${isBattle ? "square-battle" : ""} ${isFlashed ? "ring-2 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.95)] animate-pulse" : ""} ${pickable ? "square-pick" : ""}`}
               >
+                {ownerColor && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-[0.14]"
+                    style={{ backgroundColor: ownerColor }}
+                  />
+                )}
                 {corner && ownerColor && (
                   <div className="pointer-events-none absolute inset-0 border-2 sm:border-4" style={{ borderColor: ownerColor }} />
                 )}
@@ -12710,7 +12715,7 @@ export function GameBoard() {
             </div>
 
             <div className="shield-medallion">
-              <svg viewBox="0 0 260 260" className="pointer-events-none absolute inset-0 h-full w-full text-amber-400/55" aria-hidden="true">
+              <svg viewBox="0 0 260 260" className="runic-ring-svg pointer-events-none absolute inset-0 h-full w-full text-amber-400/55" aria-hidden="true">
                 <defs>
                   <path id="runicCirclePath" d="M 130, 130 m -114, 0 a 114,114 0 1,1 228,0 a 114,114 0 1,1 -228,0" />
                 </defs>
@@ -12723,7 +12728,7 @@ export function GameBoard() {
               </svg>
 
               <div className="relative z-[1] text-center">
-                <h1 className="font-display text-lg sm:text-3xl font-bold tracking-[0.22em] text-gold drop-shadow-[0_2px_10px_rgba(245,196,81,0.45)]">
+                <h1 className="font-display text-lg sm:text-3xl font-bold tracking-[0.22em] text-gold">
                   URUŞ
                 </h1>
                 <p className="text-[0.48rem] sm:text-[0.68rem] tracking-[0.22em] sm:tracking-[0.28em] text-parchment/85 uppercase">Bozkırın Kanlı Tahtı</p>
