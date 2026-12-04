@@ -209,7 +209,7 @@ button,
   }
 
   .hand-scroll-row .face-up-card {
-    zoom: 0.82;
+    zoom: 0.68;
     margin: 0 !important;
   }
 
@@ -231,14 +231,25 @@ button,
   }
 
   .duel-col {
-    padding: 0.3rem 0.35rem;
-    gap: 0.15rem;
+    padding: 0.28rem 0.35rem;
+    gap: 0.12rem;
   }
 
   .duel-col .portrait-frame,
   .battle-banner-card .portrait-frame {
-    width: 34px !important;
-    height: 34px !important;
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .modal-panel .duel-slot {
+    width: 1.65rem;
+    height: 1.65rem;
+    font-size: 0.9rem;
+  }
+
+  .modal-panel .dice-scene {
+    transform: scale(0.58);
+    margin: -10px;
   }
 
   .battle-banner-card {
@@ -289,7 +300,6 @@ button,
 .board-frame {
   position: relative;
   z-index: auto;
-  contain: layout style paint;
   border: 6px solid #6b5226;
   outline: 2px solid #c8a253;
   outline-offset: -11px;
@@ -1260,12 +1270,28 @@ button,
     bottom: max(0.5rem, env(safe-area-inset-bottom));
     left: max(0.5rem, env(safe-area-inset-left));
     right: max(0.5rem, env(safe-area-inset-right));
-    z-index: 46;
-    padding: 0.85rem;
+    z-index: 58;
+    padding: 0.65rem 0.75rem;
     border-radius: 10px;
-    gap: 0.55rem;
+    gap: 0.4rem;
     justify-content: safe center;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-panel .duel-col {
+    padding: 0.38rem 0.42rem;
+    gap: 0.18rem;
+  }
+
+  .modal-panel .duel-col .portrait-frame {
+    width: 38px;
+    height: 38px;
+  }
+
+  .modal-panel .duel-slot {
+    width: 1.85rem;
+    height: 1.85rem;
+    font-size: 0.95rem;
   }
 
   .modal-panel.modal-panel-board-pick {
@@ -1496,6 +1522,10 @@ button,
   .board-frame.board-war {
     animation: none !important;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(239, 68, 68, 0.45) !important;
+  }
+
+  .board-frame.board-clash {
+    animation: none !important;
   }
 
   .square {

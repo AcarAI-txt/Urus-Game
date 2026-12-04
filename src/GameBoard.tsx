@@ -5723,8 +5723,8 @@ export function GameBoard() {
 
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Kart Tepkisi">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <h2 className="font-display text-lg tracking-widest text-gold">Tepki Zinciri</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
+            <h2 className="font-display text-base sm:text-lg tracking-widest text-gold">Tepki Zinciri</h2>
             {displayedAkinTimer !== null && (
               <span className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
                 ⏱️ {displayedAkinTimer} sn
@@ -5732,12 +5732,12 @@ export function GameBoard() {
             )}
           </div>
           {modal.targetHint && (
-            <div className="rounded border border-amber-400/50 bg-amber-950/70 px-2.5 py-1 text-center text-xs font-semibold text-amber-100">
+            <div className="shrink-0 rounded border border-amber-400/50 bg-amber-950/70 px-2.5 py-1 text-center text-xs font-semibold text-amber-100">
               {modal.targetHint}
             </div>
           )}
           {stagedCards.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex max-h-[38dvh] w-full flex-wrap items-center justify-center gap-2 overflow-y-auto py-0.5">
               {stagedCards.map((sc, sIdx) => {
                 const scCard = cardById(sc.cardId);
                 if (!scCard) return null;
@@ -5758,11 +5758,15 @@ export function GameBoard() {
               })}
             </div>
           ) : (
-            c && <FaceUpCard card={c} variant="stage" glow="gold" />
+            c && (
+              <div className="max-h-[38dvh] shrink-0 overflow-y-auto py-0.5">
+                <FaceUpCard card={c} variant="stage" glow="gold" />
+              </div>
+            )
           )}
 
           {visibleRivals.length > 0 ? (
-            <div className="flex w-full max-w-xs flex-col gap-1.5">
+            <div className="flex w-full max-w-xs shrink-0 flex-col gap-1.5">
               {visibleRivals.map((rid) => {
                 const isSarhosluk = modal.cardId === "kan-sarhosluğu";
                 const hasRed = !isSarhosluk && players[rid].hand.includes("iptal-red");
@@ -5975,22 +5979,25 @@ export function GameBoard() {
       const passCancelAct = mpBtn("akincancel-pass", () => enterDuelEngine(cfg));
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Akın Savunması">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <h2 className="font-display text-lg tracking-widest text-gold">Akın Savunması</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
+            <h2 className="font-display text-base sm:text-lg tracking-widest text-gold">Akın Savunması</h2>
             {displayedAkinTimer !== null && (
               <span className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
                 ⏱️ {displayedAkinTimer} sn
               </span>
             )}
           </div>
-          <p className="text-xs text-parchment">
+          <p className="text-xs text-parchment shrink-0">
             {players[cfg.atk].name}, {players[cfg.def].name}'in <span className="font-display">{boardData[cfg.sq].name}</span> şehrine saldırıyor!
           </p>
           {!canControlSeat(cfg.def) ? (
             <p className="text-xs italic text-muted-foreground">⏳ Diğer oyuncular karar veriyor...</p>
           ) : (
             <>
-              <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-2.5">
+              <div className="text-[0.66rem] font-display tracking-wider text-amber-300 uppercase shrink-0">
+                Savunmak için karta dokun
+              </div>
+              <div className="flex w-full max-w-md max-h-[45dvh] flex-wrap items-center justify-center gap-2 overflow-y-auto py-1">
                 {uniqueIds.map((cid) => {
                   const c = cardById(cid)!;
                   return (
@@ -6007,7 +6014,7 @@ export function GameBoard() {
                   );
                 })}
               </div>
-              <button type="button" className="btn-rune btn-blood" data-mp-act="akincancel-pass" onClick={passCancelAct}>
+              <button type="button" className="btn-rune btn-blood shrink-0 px-4 py-2 text-xs sm:text-sm font-bold" data-mp-act="akincancel-pass" onClick={passCancelAct}>
                 İptal Etme (Düelloya Geç)
               </button>
             </>
@@ -6026,22 +6033,25 @@ export function GameBoard() {
       });
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Son Savunma Tepkisi">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <h2 className="font-display text-lg tracking-widest text-gold">Yenilgi Anı Tepkisi</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
+            <h2 className="font-display text-base sm:text-lg tracking-widest text-gold">Yenilgi Anı Tepkisi</h2>
             {displayedAkinTimer !== null && (
               <span className={`rounded border px-2 py-0.5 text-[0.68rem] font-bold ${displayedAkinTimer <= 3 ? "animate-pulse border-rose-400 bg-rose-950/90 text-rose-200" : "border-amber-400/60 bg-amber-950/80 text-amber-200"}`}>
                 ⏱️ {displayedAkinTimer} sn
               </span>
             )}
           </div>
-          <p className="text-xs text-parchment">
+          <p className="text-xs text-parchment shrink-0">
             {boardData[cfg.sq].name} akını sonuçlanıyor...
           </p>
           {!canControlSeat(cfg.def) ? (
             <p className="text-xs italic text-muted-foreground">⏳ Diğer oyuncular karar veriyor...</p>
           ) : (
             <>
-              <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-2.5">
+              <div className="text-[0.66rem] font-display tracking-wider text-amber-300 uppercase shrink-0">
+                Kurtarmak için karta dokun
+              </div>
+              <div className="flex w-full max-w-md max-h-[45dvh] flex-wrap items-center justify-center gap-2 overflow-y-auto py-1">
                 {eligible.map((cid) => {
                   const c = cardById(cid)!;
                   return (
@@ -6058,7 +6068,7 @@ export function GameBoard() {
                   );
                 })}
               </div>
-              <button className="btn-rune btn-blood" data-mp-act="akinlose-pass" onClick={passLoseAct}>
+              <button className="btn-rune btn-blood shrink-0 px-4 py-2 text-xs sm:text-sm font-bold" data-mp-act="akinlose-pass" onClick={passLoseAct}>
                 Kullanma (Şehri Teslim Et)
               </button>
             </>
@@ -7612,8 +7622,8 @@ export function GameBoard() {
 
       return (
         <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Akın Düellosu">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <h2 className="font-display text-xl tracking-widest text-gold">
+          <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
+            <h2 className="font-display text-base sm:text-xl tracking-widest text-gold">
               Akın Düellosu{cfg.subedeyStep ? ` (${cfg.subedeyStep}/2)` : ""}
             </h2>
             {displayedAkinTimer !== null && (
@@ -7628,7 +7638,7 @@ export function GameBoard() {
               </span>
             )}
           </div>
-          <p className="text-xs text-parchment">
+          <p className="text-[0.72rem] sm:text-xs text-parchment shrink-0">
             Hedef: <span className="font-display">{boardData[sq].name}</span>
             {owners[sq].taht && " · Taht"}
             {owners[sq].kale && (kale ? ` · Kale (+${cfg.kaleBonus})` : " · Kale (Aşıldı)")}
@@ -7636,28 +7646,340 @@ export function GameBoard() {
             {cfg.reverseWinner && " · Ters Pusat (Düşük Kazanır)"}
             {cfg.defCardLimit !== null && ` · Zemberek (Savunma ${cfg.defCardsUsed}/${cfg.defCardLimit})`}
           </p>
-          <div className="flex w-full max-w-md items-stretch justify-between gap-2">
+          <div className="flex w-full max-w-md shrink-0 items-stretch justify-between gap-1.5 sm:gap-2">
             {column(atk, "Saldıran", [rolls[0], rolls[2]], cfg.atkBonus, aTot, false)}
             <WarClashEmblem />
             {column(def, "Savunan", [rolls[1], rolls[3]], cfg.defBonus, dTot, true)}
           </div>
 
           {cfg.openDefHand && canControlSeat(atk) && (
-            <div className="w-full max-w-md rounded border border-amber-500/20 bg-black/30 px-2 py-1 text-[0.65rem] text-amber-200">
+            <div className="w-full max-w-md shrink-0 rounded border border-amber-500/20 bg-black/30 px-2 py-1 text-[0.65rem] text-amber-200">
               ☀️ Gün Han (Açık El — Yalnızca Saldıran Görür): {players[def].hand.map((id) => cardById(id)?.name).join(", ") || "Boş"}
             </div>
           )}
 
-          <Die rot={dRot} rolling={dRolling} />
-
-          <div aria-live="polite" className="min-h-[1.3rem] text-sm text-parchment">
+          <div aria-live="polite" className="shrink-0 text-xs sm:text-sm font-semibold text-parchment">
             {done
               ? won
                 ? `${players[atk].name} ${doubleHit ? "Çift Zar ile " : ""}kazandı!`
                 : `${boardData[sq].name} ${players[def].name} elinde kaldı.`
               : DUEL_STEPS[step]}
+            {done && razed && <span className="ml-1.5 text-[0.7rem] font-normal text-muted-foreground">(Taht ve Kale yıkılacak)</span>}
           </div>
-          {done && razed && <p className="text-[0.7rem] text-muted-foreground">Taht ve Kale yıkılacak.</p>}
+
+          <div className="flex w-full max-w-md shrink-0 flex-wrap items-center justify-center gap-3">
+            <Die rot={dRot} rolling={dRolling} />
+            <div className="flex flex-col items-center gap-1.5">
+              {modal.piriPendingRoll ? (
+                (() => {
+                  const pending = modal.piriPendingRoll!;
+                  const actorId = pending.actor === "atk" ? atk : def;
+                  const piriNormalAct = mpBtn("duel-piri-normal", () => {
+                    const nextPiri =
+                      pending.actor === "atk"
+                        ? { atkPiriReis: pending.step >= 2 ? false : modal.atkPiriReis }
+                        : { defPiriReis: pending.step >= 3 ? false : modal.defPiriReis };
+                    addLog(`🧭 Piri Reis: ${players[actorId].name} gelen zarı (${pending.val}) kullandı.`);
+                    if (rolls.length === 3) setDuelUnlockAt(Date.now() + 7000);
+                    setModal({
+                      ...modal,
+                      rolls: [...rolls, pending.val],
+                      piriPendingRoll: undefined,
+                      ...nextPiri,
+                    });
+                  });
+                  const piriFlipAct = mpBtn("duel-piri-flip", () => {
+                    const flippedVal = 7 - pending.val;
+                    const nextPiri = pending.actor === "atk" ? { atkPiriReis: false } : { defPiriReis: false };
+                    addLog(`🧭 Piri Reis! ${players[actorId].name} zarını ters çevirdi: ${pending.val} → ${flippedVal}!`);
+                    if (rolls.length === 3) setDuelUnlockAt(Date.now() + 7000);
+                    setModal({
+                      ...modal,
+                      rolls: [...rolls, flippedVal],
+                      piriPendingRoll: undefined,
+                      ...nextPiri,
+                    });
+                  });
+                  return (
+                    <div className="flex w-full max-w-md flex-col items-center gap-1.5 rounded border border-amber-400/50 bg-black/55 p-2">
+                      <div className="font-display text-xs tracking-wider text-gold">
+                        🧭 Piri Reis&apos;in Pusulası — {players[actorId].name} (Gelen: {pending.val}, Ters: {7 - pending.val})
+                      </div>
+                      {!canControlSeat(actorId) ? (
+                        <p className="text-xs italic text-muted-foreground">Pusula seçimi bekleniyor...</p>
+                      ) : (
+                        <div className="flex flex-wrap justify-center gap-2">
+                          <button type="button" className="btn-rune px-3 py-1 text-xs" data-mp-act="duel-piri-normal" onClick={piriNormalAct}>
+                            Normal Kullan ({pending.val})
+                          </button>
+                          <button type="button" className="btn-rune px-3 py-1 text-xs" data-mp-act="duel-piri-flip" onClick={piriFlipAct}>
+                            Ters Yüz Kullan ({7 - pending.val})
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : modal.cerenPickFor ? (
+                (() => {
+                  const isAtkPick = modal.cerenPickFor === "atk";
+                  const actorId = isAtkPick ? atk : def;
+                  const i1 = isAtkPick ? 0 : 1;
+                  const i2 = isAtkPick ? 2 : 3;
+                  const v1 = rolls[i1];
+                  const v2 = rolls[i2];
+                  const applyFlip = (rollIdx: number, oldVal: number) => {
+                    const newVal = 7 - oldVal;
+                    const nextRolls = [...rolls];
+                    nextRolls[rollIdx] = newVal;
+                    addLog(`🔄 Ceren Taktiği! ${players[actorId].name} zarını çevirdi: ${oldVal} → ${newVal}!`);
+                    setModal({
+                      ...modal,
+                      rolls: nextRolls,
+                      cerenPickFor: undefined,
+                      ...(isAtkPick ? { atkFlipped: true } : { defFlipped: true }),
+                    });
+                  };
+                  const ceren1 = mpBtn("duel-ceren-1", () => applyFlip(i1, v1));
+                  const ceren2 = mpBtn("duel-ceren-2", () => applyFlip(i2, v2));
+                  return (
+                    <div className="flex w-full max-w-md flex-col items-center gap-1.5 rounded border border-amber-400/50 bg-black/55 p-2">
+                      <div className="font-display text-xs tracking-wider text-gold">
+                        🔄 Ceren Taktiği — Hangi zarını ters çevireceksin? ({players[actorId].name})
+                      </div>
+                      {!canControlSeat(actorId) ? (
+                        <p className="text-xs italic text-muted-foreground">Zar çevirme seçimi bekleniyor...</p>
+                      ) : (
+                        <div className="flex flex-wrap justify-center gap-2">
+                          <button type="button" className="btn-rune px-3 py-1 text-xs" data-mp-act="duel-ceren-1" onClick={ceren1}>
+                            1. Zar: {v1} → {7 - v1}
+                          </button>
+                          <button type="button" className="btn-rune px-3 py-1 text-xs" data-mp-act="duel-ceren-2" onClick={ceren2}>
+                            2. Zar: {v2} → {7 - v2}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : modal.bamsiDice && !done ? (
+                (() => {
+                  modal.bamsiDice.forEach((_, dIdx) => {
+                    mpBtn(`duel-bamsi-pick-${dIdx}`, () => {
+                      const cur = modal.bamsiPicked ?? [];
+                      const next = cur.includes(dIdx)
+                        ? cur.filter((x) => x !== dIdx)
+                        : cur.length < 2
+                          ? [...cur, dIdx]
+                          : [cur[1], dIdx];
+                      setModal({ ...modal, bamsiPicked: next });
+                    });
+                  });
+                  const bamsiConfirm = mpBtn("duel-bamsi-confirm", () => {
+                    const picks = modal.bamsiPicked ?? [];
+                    if (picks.length !== 2 || !modal.bamsiDice) return;
+                    const vA = modal.bamsiDice[picks[0]];
+                    const vB = modal.bamsiDice[picks[1]];
+                    addLog(`⚔️ Bamsı Beyrek (3 zar: ${modal.bamsiDice.join(", ")}) → seçilenler: ${vA} + ${vB}`);
+                    setModal({
+                      ...modal,
+                      rolls: [vA, rolls[1], vB],
+                      bamsiDice: undefined,
+                      bamsiPicked: undefined,
+                    });
+                  });
+                  return (
+                    <div className="flex w-full max-w-md flex-col items-center gap-1.5 rounded border border-amber-400/50 bg-black/55 p-2">
+                      <div className="font-display text-xs tracking-wider text-gold">
+                        ⚔️ Bamsı Beyrek (3 Zardan 2&apos;sini Seç — {players[atk].name})
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        {modal.bamsiDice.map((val, dIdx) => {
+                          const selected = (modal.bamsiPicked ?? []).includes(dIdx);
+                          return (
+                            <button
+                              key={dIdx}
+                              type="button"
+                              disabled={!canControlSeat(atk)}
+                              data-mp-act={`duel-bamsi-pick-${dIdx}`}
+                              onClick={mpModalActsRef.current[`duel-bamsi-pick-${dIdx}`]}
+                              className={`flex h-10 w-10 items-center justify-center rounded-md border-2 font-display text-base font-bold transition ${
+                                selected
+                                  ? "border-amber-300 bg-amber-900/75 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.6)] scale-105"
+                                  : "border-stone-600 bg-stone-900/80 text-stone-400 hover:border-amber-500/60"
+                              }`}
+                            >
+                              {val}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {!canControlSeat(atk) ? (
+                        <p className="text-xs italic text-muted-foreground">{players[atk].name} zar seçiyor...</p>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={(modal.bamsiPicked ?? []).length !== 2}
+                          data-mp-act="duel-bamsi-confirm"
+                          onClick={bamsiConfirm}
+                          className="btn-rune px-3 py-1 text-xs disabled:opacity-45"
+                        >
+                          Seçili 2 Zarı Onayla ({(modal.bamsiPicked ?? []).map((i) => modal.bamsiDice![i]).join(" + ")})
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : modal.cerberusDice && !done ? (
+                (() => {
+                  modal.cerberusDice.forEach((_, dIdx) => {
+                    mpBtn(`duel-cerberus-pick-${dIdx}`, () => {
+                      const cur = modal.cerberusPicked ?? [];
+                      const next = cur.includes(dIdx)
+                        ? cur.filter((x) => x !== dIdx)
+                        : cur.length < 2
+                          ? [...cur, dIdx]
+                          : [cur[1], dIdx];
+                      setModal({ ...modal, cerberusPicked: next });
+                    });
+                  });
+                  const threeDiceLabel =
+                    (modal.defThreeDiceSource ?? (cfg.defCounterAkinOnWin ? "alparslan" : "cerberus")) === "alparslan"
+                      ? "🦁 Sultan Alparslan'ın Pususu"
+                      : "🐺 Cerberus";
+                  const cerbConfirm = mpBtn("duel-cerberus-confirm", () => {
+                    const picks = modal.cerberusPicked ?? [];
+                    if (picks.length !== 2 || !modal.cerberusDice) return;
+                    const vA = modal.cerberusDice[picks[0]];
+                    const vB = modal.cerberusDice[picks[1]];
+                    addLog(`${threeDiceLabel} (3 zar: ${modal.cerberusDice.join(", ")}) → seçilenler: ${vA} + ${vB}`);
+                    setDuelUnlockAt(Date.now() + 7000);
+                    setModal({
+                      ...modal,
+                      rolls: [rolls[0], vA, rolls[2], vB],
+                      cerberusDice: undefined,
+                      cerberusPicked: undefined,
+                    });
+                  });
+                  return (
+                    <div className="flex w-full max-w-md flex-col items-center gap-1.5 rounded border border-amber-400/50 bg-black/55 p-2">
+                      <div className="font-display text-xs tracking-wider text-gold">
+                        {threeDiceLabel} (3 Zardan 2&apos;sini Seç — {players[def].name})
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        {modal.cerberusDice.map((val, dIdx) => {
+                          const selected = (modal.cerberusPicked ?? []).includes(dIdx);
+                          return (
+                            <button
+                              key={dIdx}
+                              type="button"
+                              disabled={!canControlSeat(def)}
+                              data-mp-act={`duel-cerberus-pick-${dIdx}`}
+                              onClick={mpModalActsRef.current[`duel-cerberus-pick-${dIdx}`]}
+                              className={`flex h-10 w-10 items-center justify-center rounded-md border-2 font-display text-base font-bold transition ${
+                                selected
+                                  ? "border-amber-300 bg-amber-900/75 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.6)] scale-105"
+                                  : "border-stone-600 bg-stone-900/80 text-stone-400 hover:border-amber-500/60"
+                              }`}
+                            >
+                              {val}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {!canControlSeat(def) ? (
+                        <p className="text-xs italic text-muted-foreground">{players[def].name} zar seçiyor...</p>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={(modal.cerberusPicked ?? []).length !== 2}
+                          data-mp-act="duel-cerberus-confirm"
+                          onClick={cerbConfirm}
+                          className="btn-rune px-3 py-1 text-xs disabled:opacity-45"
+                        >
+                          Seçili 2 Zarı Onayla ({(modal.cerberusPicked ?? []).map((i) => modal.cerberusDice![i]).join(" + ")})
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : done ? (
+                (() => {
+                  const lockRemainMs = Math.max(0, duelUnlockAt - Math.max(duelLockNow, Date.now()));
+                  const lockSec = Math.ceil(lockRemainMs / 1000);
+                  const locked = lockRemainMs > 0;
+                  const finishAct = mpBtn("duel-finish", () => finishDuel(modal));
+                  const retryAct = mpBtn("duel-retry", () => {
+                    const retryCost = cfg.retryCostOnLose!;
+                    addToBank(retryCost);
+                    updatePlayers((ps) => ps.map((p, i) => (i === atk ? { ...p, soldiers: p.soldiers - retryCost } : p)));
+                    addLog(`🩸 Kan Sarhoşluğu! ${players[atk].name} ${retryCost} Asker ödeyip yeniden zar atıyor!`);
+                    setDuelUnlockAt(0);
+                    setModal({ ...modal, rolls: [] });
+                  });
+                  const atillaAct = mpBtn("duel-atilla", () => finishDuel(modal, true));
+                  const canFinishDuel =
+                    !isViewerOnly && (canControlSeat(atk) || canControlSeat(def) || visibleBystanders.length > 0);
+                  return (
+                    <div className="flex flex-col items-center gap-1.5">
+                      {locked && (
+                        <span className="text-[0.68rem] text-amber-300/90">
+                          ⏳ Kart / müdahale süresi: {lockSec} sn
+                        </span>
+                      )}
+                      {!canFinishDuel ? (
+                        <p className="text-xs italic text-muted-foreground">⏳ Düello sonuçlanıyor...</p>
+                      ) : (
+                        <div className="flex flex-wrap justify-center gap-2">
+                          <button
+                            type="button"
+                            className="btn-rune px-4 py-2 text-xs sm:text-sm font-bold"
+                            disabled={locked}
+                            data-mp-act="duel-finish"
+                            onClick={finishAct}
+                          >
+                            {locked ? `Devam (${lockSec}sn)` : "Devam"}
+                          </button>
+                          {cfg.retryCostOnLose && !won && players[atk].soldiers >= cfg.retryCostOnLose && canControlSeat(atk) && (
+                            <button
+                              type="button"
+                              className="btn-rune"
+                              data-mp-act="duel-retry"
+                              onClick={retryAct}
+                            >
+                              {cfg.retryCostOnLose} Öde & Tekrar Dene
+                            </button>
+                          )}
+                          {cfg.atillaOptOut && !won && canControlSeat(atk) && (
+                            <button
+                              type="button"
+                              className="btn-rune btn-blood"
+                              data-mp-act="duel-atilla"
+                              onClick={atillaAct}
+                            >
+                              Atilla: Cezasız Çekil
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
+              ) : (
+                <button
+                  className="btn-rune px-4 py-2 text-xs sm:text-sm font-bold"
+                  data-mp-act="duel-roll"
+                  onClick={mpBtn("duel-roll", duelRoll)}
+                  disabled={dRolling || !canControlSeat(curRoller)}
+                >
+                  <Dices className="h-4 w-4" />{" "}
+                  {!canControlSeat(curRoller)
+                    ? `${players[curRoller].name} zar atıyor...`
+                    : "Zar At"}
+                </button>
+              )}
+            </div>
+          </div>
 
           {!dRolling &&
             !modal.bamsiDice &&
@@ -7665,13 +7987,13 @@ export function GameBoard() {
             !modal.piriPendingRoll &&
             !modal.cerenPickFor &&
             (visibleAtkCards.length > 0 || visibleDefCards.length > 0 || visibleBystanders.length > 0) && (
-            <div className="flex w-full max-w-md flex-col gap-1 rounded border border-amber-500/20 bg-black/30 p-2 text-left">
-              <div className="font-display text-[0.65rem] tracking-wider text-gold uppercase">Kartların (Zar & Müdahale)</div>
-              <div className="flex flex-wrap gap-1">
+            <div className="flex w-full max-w-md max-h-[24dvh] shrink-0 flex-col gap-1 overflow-y-auto rounded border border-amber-500/35 bg-black/45 p-2 text-left">
+              <div className="font-display text-[0.65rem] tracking-wider text-gold uppercase">Kart Oyna (Zar & Müdahale)</div>
+              <div className="flex flex-wrap gap-1.5">
                 {visibleAtkCards.map((x) => (
                   <button
                     key={`az-${x.idx}`}
-                    className="btn-rune px-2 py-0.5 text-[0.68rem]"
+                    className="btn-rune px-2.5 py-1 text-[0.7rem]"
                     data-mp-act={`duel-atk-${x.idx}`}
                     onClick={mpModalActsRef.current[`duel-atk-${x.idx}`]}
                     title={x.card.text}
@@ -7682,7 +8004,7 @@ export function GameBoard() {
                 {visibleDefCards.map((x) => (
                   <button
                     key={`dz-${x.idx}`}
-                    className="btn-rune px-2 py-0.5 text-[0.68rem]"
+                    className="btn-rune px-2.5 py-1 text-[0.7rem]"
                     data-mp-act={`duel-def-${x.idx}`}
                     onClick={mpModalActsRef.current[`duel-def-${x.idx}`]}
                     title={x.card.text}
@@ -7693,7 +8015,7 @@ export function GameBoard() {
                 {visibleBystanders.map((x) => (
                   <button
                     key={`m-${x.pid}-${x.idx}`}
-                    className="btn-rune btn-blood px-2 py-0.5 text-[0.68rem]"
+                    className="btn-rune btn-blood px-2.5 py-1 text-[0.7rem]"
                     data-mp-act={`duel-mid-${x.pid}-${x.idx}`}
                     onClick={mpModalActsRef.current[`duel-mid-${x.pid}-${x.idx}`]}
                     title={x.card.text}
@@ -7703,315 +8025,6 @@ export function GameBoard() {
                 ))}
               </div>
             </div>
-          )}
-
-          {modal.piriPendingRoll ? (
-            (() => {
-              const pending = modal.piriPendingRoll!;
-              const actorId = pending.actor === "atk" ? atk : def;
-              const piriNormalAct = mpBtn("duel-piri-normal", () => {
-                const nextPiri =
-                  pending.actor === "atk"
-                    ? { atkPiriReis: pending.step >= 2 ? false : modal.atkPiriReis }
-                    : { defPiriReis: pending.step >= 3 ? false : modal.defPiriReis };
-                addLog(`🧭 Piri Reis: ${players[actorId].name} gelen zarı (${pending.val}) kullandı.`);
-                if (rolls.length === 3) setDuelUnlockAt(Date.now() + 7000);
-                setModal({
-                  ...modal,
-                  rolls: [...rolls, pending.val],
-                  piriPendingRoll: undefined,
-                  ...nextPiri,
-                });
-              });
-              const piriFlipAct = mpBtn("duel-piri-flip", () => {
-                const flippedVal = 7 - pending.val;
-                const nextPiri = pending.actor === "atk" ? { atkPiriReis: false } : { defPiriReis: false };
-                addLog(`🧭 Piri Reis! ${players[actorId].name} zarını ters çevirdi: ${pending.val} → ${flippedVal}!`);
-                if (rolls.length === 3) setDuelUnlockAt(Date.now() + 7000);
-                setModal({
-                  ...modal,
-                  rolls: [...rolls, flippedVal],
-                  piriPendingRoll: undefined,
-                  ...nextPiri,
-                });
-              });
-              return (
-                <div className="flex w-full max-w-md flex-col items-center gap-2 rounded border border-amber-400/50 bg-black/55 p-2.5">
-                  <div className="font-display text-xs tracking-wider text-gold">
-                    🧭 Piri Reis&apos;in Pusulası — {players[actorId].name} (Gelen: {pending.val}, Ters: {7 - pending.val})
-                  </div>
-                  {!canControlSeat(actorId) ? (
-                    <p className="text-xs italic text-muted-foreground">Pusula seçimi bekleniyor...</p>
-                  ) : (
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button type="button" className="btn-rune px-3 py-1 text-xs" data-mp-act="duel-piri-normal" onClick={piriNormalAct}>
-                        Normal Kullan ({pending.val})
-                      </button>
-                      <button type="button" className="btn-rune px-3 py-1 text-xs" data-mp-act="duel-piri-flip" onClick={piriFlipAct}>
-                        Ters Yüz Kullan ({7 - pending.val})
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })()
-          ) : modal.cerenPickFor ? (
-            (() => {
-              const isAtkPick = modal.cerenPickFor === "atk";
-              const actorId = isAtkPick ? atk : def;
-              const i1 = isAtkPick ? 0 : 1;
-              const i2 = isAtkPick ? 2 : 3;
-              const v1 = rolls[i1];
-              const v2 = rolls[i2];
-              const applyFlip = (rollIdx: number, oldVal: number) => {
-                const newVal = 7 - oldVal;
-                const nextRolls = [...rolls];
-                nextRolls[rollIdx] = newVal;
-                addLog(`🔄 Ceren Taktiği! ${players[actorId].name} zarını çevirdi: ${oldVal} → ${newVal}!`);
-                setModal({
-                  ...modal,
-                  rolls: nextRolls,
-                  cerenPickFor: undefined,
-                  ...(isAtkPick ? { atkFlipped: true } : { defFlipped: true }),
-                });
-              };
-              const ceren1 = mpBtn("duel-ceren-1", () => applyFlip(i1, v1));
-              const ceren2 = mpBtn("duel-ceren-2", () => applyFlip(i2, v2));
-              return (
-                <div className="flex w-full max-w-md flex-col items-center gap-2 rounded border border-amber-400/50 bg-black/55 p-2.5">
-                  <div className="font-display text-xs tracking-wider text-gold">
-                    🔄 Ceren Taktiği — Hangi zarını ters yüzüne çevirmek istersin? ({players[actorId].name})
-                  </div>
-                  {!canControlSeat(actorId) ? (
-                    <p className="text-xs italic text-muted-foreground">Zar çevirme seçimi bekleniyor...</p>
-                  ) : (
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button type="button" className="btn-rune px-3 py-1 text-xs" data-mp-act="duel-ceren-1" onClick={ceren1}>
-                        1. Zar: {v1} → {7 - v1}
-                      </button>
-                      <button type="button" className="btn-rune px-3 py-1 text-xs" data-mp-act="duel-ceren-2" onClick={ceren2}>
-                        2. Zar: {v2} → {7 - v2}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })()
-          ) : modal.bamsiDice && !done ? (
-            (() => {
-              modal.bamsiDice.forEach((_, dIdx) => {
-                mpBtn(`duel-bamsi-pick-${dIdx}`, () => {
-                  const cur = modal.bamsiPicked ?? [];
-                  const next = cur.includes(dIdx)
-                    ? cur.filter((x) => x !== dIdx)
-                    : cur.length < 2
-                      ? [...cur, dIdx]
-                      : [cur[1], dIdx];
-                  setModal({ ...modal, bamsiPicked: next });
-                });
-              });
-              const bamsiConfirm = mpBtn("duel-bamsi-confirm", () => {
-                const picks = modal.bamsiPicked ?? [];
-                if (picks.length !== 2 || !modal.bamsiDice) return;
-                const vA = modal.bamsiDice[picks[0]];
-                const vB = modal.bamsiDice[picks[1]];
-                addLog(`⚔️ Bamsı Beyrek (3 zar: ${modal.bamsiDice.join(", ")}) → seçilenler: ${vA} + ${vB}`);
-                setModal({
-                  ...modal,
-                  rolls: [vA, rolls[1], vB],
-                  bamsiDice: undefined,
-                  bamsiPicked: undefined,
-                });
-              });
-              return (
-                <div className="flex w-full max-w-md flex-col items-center gap-2 rounded border border-amber-400/50 bg-black/55 p-2.5">
-                  <div className="font-display text-xs tracking-wider text-gold">
-                    ⚔️ Bamsı Beyrek (3 Zardan 2&apos;sini Seç — {players[atk].name})
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {modal.bamsiDice.map((val, dIdx) => {
-                      const selected = (modal.bamsiPicked ?? []).includes(dIdx);
-                      return (
-                        <button
-                          key={dIdx}
-                          type="button"
-                          disabled={!canControlSeat(atk)}
-                          data-mp-act={`duel-bamsi-pick-${dIdx}`}
-                          onClick={mpModalActsRef.current[`duel-bamsi-pick-${dIdx}`]}
-                          className={`flex h-11 w-11 items-center justify-center rounded-md border-2 font-display text-lg font-bold transition ${
-                            selected
-                              ? "border-amber-300 bg-amber-900/75 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.6)] scale-105"
-                              : "border-stone-600 bg-stone-900/80 text-stone-400 hover:border-amber-500/60"
-                          }`}
-                        >
-                          {val}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {!canControlSeat(atk) ? (
-                    <p className="text-xs italic text-muted-foreground">{players[atk].name} zar seçiyor...</p>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={(modal.bamsiPicked ?? []).length !== 2}
-                      data-mp-act="duel-bamsi-confirm"
-                      onClick={bamsiConfirm}
-                      className="btn-rune px-3 py-1 text-xs disabled:opacity-45"
-                    >
-                      Seçili 2 Zarı Onayla ({(modal.bamsiPicked ?? []).map((i) => modal.bamsiDice![i]).join(" + ")})
-                    </button>
-                  )}
-                </div>
-              );
-            })()
-          ) : modal.cerberusDice && !done ? (
-            (() => {
-              modal.cerberusDice.forEach((_, dIdx) => {
-                mpBtn(`duel-cerberus-pick-${dIdx}`, () => {
-                  const cur = modal.cerberusPicked ?? [];
-                  const next = cur.includes(dIdx)
-                    ? cur.filter((x) => x !== dIdx)
-                    : cur.length < 2
-                      ? [...cur, dIdx]
-                      : [cur[1], dIdx];
-                  setModal({ ...modal, cerberusPicked: next });
-                });
-              });
-              const threeDiceLabel =
-                (modal.defThreeDiceSource ?? (cfg.defCounterAkinOnWin ? "alparslan" : "cerberus")) === "alparslan"
-                  ? "🦁 Sultan Alparslan'ın Pususu"
-                  : "🐺 Cerberus";
-              const cerbConfirm = mpBtn("duel-cerberus-confirm", () => {
-                const picks = modal.cerberusPicked ?? [];
-                if (picks.length !== 2 || !modal.cerberusDice) return;
-                const vA = modal.cerberusDice[picks[0]];
-                const vB = modal.cerberusDice[picks[1]];
-                addLog(`${threeDiceLabel} (3 zar: ${modal.cerberusDice.join(", ")}) → seçilenler: ${vA} + ${vB}`);
-                setDuelUnlockAt(Date.now() + 7000);
-                setModal({
-                  ...modal,
-                  rolls: [rolls[0], vA, rolls[2], vB],
-                  cerberusDice: undefined,
-                  cerberusPicked: undefined,
-                });
-              });
-              return (
-                <div className="flex w-full max-w-md flex-col items-center gap-2 rounded border border-amber-400/50 bg-black/55 p-2.5">
-                  <div className="font-display text-xs tracking-wider text-gold">
-                    {threeDiceLabel} (3 Zardan 2&apos;sini Seç — {players[def].name})
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {modal.cerberusDice.map((val, dIdx) => {
-                      const selected = (modal.cerberusPicked ?? []).includes(dIdx);
-                      return (
-                        <button
-                          key={dIdx}
-                          type="button"
-                          disabled={!canControlSeat(def)}
-                          data-mp-act={`duel-cerberus-pick-${dIdx}`}
-                          onClick={mpModalActsRef.current[`duel-cerberus-pick-${dIdx}`]}
-                          className={`flex h-11 w-11 items-center justify-center rounded-md border-2 font-display text-lg font-bold transition ${
-                            selected
-                              ? "border-amber-300 bg-amber-900/75 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.6)] scale-105"
-                              : "border-stone-600 bg-stone-900/80 text-stone-400 hover:border-amber-500/60"
-                          }`}
-                        >
-                          {val}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {!canControlSeat(def) ? (
-                    <p className="text-xs italic text-muted-foreground">{players[def].name} zar seçiyor...</p>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={(modal.cerberusPicked ?? []).length !== 2}
-                      data-mp-act="duel-cerberus-confirm"
-                      onClick={cerbConfirm}
-                      className="btn-rune px-3 py-1 text-xs disabled:opacity-45"
-                    >
-                      Seçili 2 Zarı Onayla ({(modal.cerberusPicked ?? []).map((i) => modal.cerberusDice![i]).join(" + ")})
-                    </button>
-                  )}
-                </div>
-              );
-            })()
-          ) : done ? (
-            (() => {
-              const lockRemainMs = Math.max(0, duelUnlockAt - Math.max(duelLockNow, Date.now()));
-              const lockSec = Math.ceil(lockRemainMs / 1000);
-              const locked = lockRemainMs > 0;
-              const finishAct = mpBtn("duel-finish", () => finishDuel(modal));
-              const retryAct = mpBtn("duel-retry", () => {
-                const retryCost = cfg.retryCostOnLose!;
-                addToBank(retryCost);
-                updatePlayers((ps) => ps.map((p, i) => (i === atk ? { ...p, soldiers: p.soldiers - retryCost } : p)));
-                addLog(`🩸 Kan Sarhoşluğu! ${players[atk].name} ${retryCost} Asker ödeyip yeniden zar atıyor!`);
-                setDuelUnlockAt(0);
-                setModal({ ...modal, rolls: [] });
-              });
-              const atillaAct = mpBtn("duel-atilla", () => finishDuel(modal, true));
-              const canFinishDuel =
-                !isViewerOnly && (canControlSeat(atk) || canControlSeat(def) || visibleBystanders.length > 0);
-              return (
-                <div className="flex flex-col items-center gap-2">
-                  {locked && (
-                    <span className="text-[0.68rem] text-amber-300/90">
-                      ⏳ Kart / müdahale süresi: {lockSec} sn
-                    </span>
-                  )}
-                  {!canFinishDuel ? (
-                    <p className="text-xs italic text-muted-foreground">⏳ Düello sonuçlanıyor...</p>
-                  ) : (
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button
-                        type="button"
-                        className="btn-rune"
-                        disabled={locked}
-                        data-mp-act="duel-finish"
-                        onClick={finishAct}
-                      >
-                        {locked ? `Devam (${lockSec}sn)` : "Devam"}
-                      </button>
-                      {cfg.retryCostOnLose && !won && players[atk].soldiers >= cfg.retryCostOnLose && canControlSeat(atk) && (
-                        <button
-                          type="button"
-                          className="btn-rune"
-                          data-mp-act="duel-retry"
-                          onClick={retryAct}
-                        >
-                          {cfg.retryCostOnLose} Öde & Tekrar Dene
-                        </button>
-                      )}
-                      {cfg.atillaOptOut && !won && canControlSeat(atk) && (
-                        <button
-                          type="button"
-                          className="btn-rune btn-blood"
-                          data-mp-act="duel-atilla"
-                          onClick={atillaAct}
-                        >
-                          Atilla: Cezasız Çekil
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })()
-          ) : (
-            <button
-              className="btn-rune"
-              data-mp-act="duel-roll"
-              onClick={mpBtn("duel-roll", duelRoll)}
-              disabled={dRolling || !canControlSeat(curRoller)}
-            >
-              <Dices className="h-4 w-4" />{" "}
-              {!canControlSeat(curRoller)
-                ? `${players[curRoller].name} zar atıyor...`
-                : "Zar At"}
-            </button>
           )}
         </div>
       );
@@ -12420,9 +12433,9 @@ export function GameBoard() {
 
           return (
             <>
-              {/* Mobil Üst Kart Bildirimi (z-[49]: Modal açıkken bile tüm oyuncular görsün!) */}
+              {/* Mobil Üst Kart Bildirimi (z-[60]: Modal açıkken bile tüm oyuncular görsün!) */}
               <div
-                className="mobile-landscape-card-strip pointer-events-none fixed inset-x-2 top-[max(0.35rem,env(safe-area-inset-top))] z-[49] flex flex-wrap items-center justify-center gap-1.5 lg:hidden"
+                className="mobile-landscape-card-strip pointer-events-none fixed inset-x-2 top-[max(0.35rem,env(safe-area-inset-top))] z-[60] flex flex-wrap items-center justify-center gap-1.5 lg:hidden"
                 aria-live="polite"
                 aria-label="Son Oynanan Kartlar"
               >
