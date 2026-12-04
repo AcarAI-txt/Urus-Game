@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Download, GraduationCap, Layers, Lock, LogOut, MessageSquarePlus, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, Bot, Crown, Download, GraduationCap, Layers, Lock, LogOut, MessageSquarePlus, Pencil, ScrollText, Settings, Shield, ShieldAlert, ShoppingBag, Star, Swords, Trophy, Users, VolumeX, Zap } from "lucide-react";
 import type { QuickMatchOpponentSlot } from "../ambientLobbies";
 import { AI_ROSTER } from "../aiEngine";
 import { getAvatarById } from "../avatarsData";
@@ -68,6 +68,104 @@ const VIEW_LABELS: Record<Exclude<HomeView, "hub">, string> = {
   ai: "Yapay Zeka Kurultayı",
   quick: "Hızlı Maç",
 };
+
+function LoreAndRulesCodex({ isModal = false }: { isModal?: boolean }) {
+  const pillars = [
+    {
+      icon: Star,
+      title: "1. Kutsal Şehirler Her El Değişir",
+      accent: "text-amber-300 border-amber-500/35",
+      body: "Haritadaki Ötüken'den Viyana'ya uzanan 18 tarihî şehirden her maçın başında rastgele 10 tanesi altın yıldızla Kutsal Şehir ilan edilir.",
+    },
+    {
+      icon: Crown,
+      title: "2. 10 Şehirden 4'ünü Alan Kazanır",
+      accent: "text-yellow-300 border-yellow-500/35",
+      body: "Altın yıldızlı 10 Kutsal Şehirden 4 tanesini elinde toplayan Kağan anında tahta çıkar. Alternatif olarak 3 normal şehrini sahipsiz 1 Kutsal Şehir ile takas (3→1) edebilirsin.",
+    },
+    {
+      icon: Shield,
+      title: "3. 2500 Asker, Kira & Tahkimat",
+      accent: "text-emerald-300 border-emerald-500/35",
+      body: "Her Kağan 2500 Asker ile sefere başlar; boş şehir 300 Askere alınır, Er Meydanı geçişi +200 maaş verir. Kale (+2 savunma zarı) ve Taht kirayı artırır; askeri biten elenir.",
+    },
+    {
+      icon: Swords,
+      title: "4. Akın Düellosu (2 Zar Savaşı)",
+      accent: "text-rose-300 border-rose-500/35",
+      body: "Akın karesinden veya Akın kartıyla rakip şehre saldırırsın. Saldıran ve Savunan 2'şer zar atar; kazanan şehri alır, kaybeden saldıran 200 Asker ceza öder.",
+    },
+    {
+      icon: Layers,
+      title: "5. Kader Kartları (Tur Başı 100 Asker)",
+      accent: "text-cyan-300 border-cyan-500/35",
+      body: "El sınırı 5 karttır; zar sonrası her tur 100 Askerle yeni Kader kartı çekebilirsin. Akın içinde +Zar ve Kurgan'dan özel hamleler kaderi çevirir.",
+    },
+    {
+      icon: ScrollText,
+      title: "6. Tepki Zinciri & 3. Şahıs",
+      accent: "text-purple-300 border-purple-500/35",
+      body: "Sıra rakipteyken bile Red, X, Yasak Ferman, Çelik Ayna ile kritik kartları iptal edebilir veya geri yansıtabilir; 3. Şahıs kartlarıyla başkalarının düellosuna müdahale edebilirsin.",
+    },
+  ];
+
+  return (
+    <div className={isModal ? "space-y-4" : "rounded-2xl bg-stone-950/92 p-4 sm:p-5 gilded-border"}>
+      <div className="flex flex-col gap-3 border-b border-amber-500/20 pb-3.5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/45 bg-amber-950/65 px-2.5 py-0.5 font-cinzel text-[10px] font-bold tracking-[0.18em] text-amber-300 uppercase">
+              <ScrollText className="h-3 w-3" /> Bozkır Destanı · Kurultay Kanunnamesi
+            </span>
+            <span
+              className="text-[11px] text-amber-400/80"
+              style={{ fontFamily: "'Noto Sans Old Turkic', Cinzel, serif" }}
+            >
+              𐰆𐰺𐰆𐱁 · 𐱅𐰇𐰼𐰰
+            </span>
+          </div>
+          <h3 className="mt-1.5 font-cinzelDeco text-base font-extrabold tracking-wider text-amber-100 sm:text-lg">
+            Kadim Türk Şehirlerinin Bitmeyen Taht Kavgası
+          </h3>
+          <div className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-stone-300 sm:text-[13px]">
+            <p>
+              Zamanların ötesinde Gök Tengri&apos;nin gölgesinde kadim bir Kurultay kuruldu. Ötüken&apos;in taş yazıtlarından Kaşgar ve Semerkant&apos;a, Konya ve Söğüt&apos;ten İstanbul, Belgrad ve Viyana kapılarına uzanan <strong className="text-amber-200">18 tarihî şehir</strong> tek bir bozkır haritasında mühürlendi. Tomris Hatun, Bilge Kağan, Alp Er Tunga ve Mete Han gibi kudretli Kağanlar, <strong className="text-amber-200">2500 Askerlik</strong> ordularıyla büyük taht için karşı karşıya gelir.
+            </p>
+            <p>
+              Ancak bozkırda hiçbir fetih sıradan kalmaz: <strong className="text-amber-300">her yeni maçın başında bu 18 tarihî şehirden rastgele 10 tanesi Kutsal Şehir ilan edilir.</strong> Dün sıradan olan bir sınır kalesi bugün altın sancaklı kutsal bir hedefe dönüşebilir. Düellolarda zarlar çarpışır, Kurgan&apos;dan ruhlar uyanır ve <strong className="text-amber-300">10 Kutsal Şehirden 4&apos;ünü ele geçiren Kağan anında oyunu kazanır!</strong>
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 self-start rounded-xl border border-amber-500/40 bg-amber-950/45 px-3.5 py-2 text-center sm:flex-col sm:gap-0.5">
+          <div className="flex items-center gap-1 font-cinzelDeco text-lg font-extrabold text-amber-300">
+            <Star className="h-4 w-4 fill-amber-400 text-amber-300" />
+            <span>4 / 10</span>
+          </div>
+          <span className="font-cinzel text-[10px] tracking-wider text-amber-200/85 uppercase">
+            Kutsal Şehir = Zafer
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        {pillars.map((p) => {
+          const Icon = p.icon;
+          return (
+            <div key={p.title} className={`rounded-xl border bg-black/45 p-3 ${p.accent.split(" ")[1]}`}>
+              <div className={`flex items-center gap-1.5 font-cinzel text-xs font-bold ${p.accent.split(" ")[0]}`}>
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span>{p.title}</span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-stone-300">
+                {p.body}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function HomeScreen({
   initialName,
@@ -318,7 +416,7 @@ export function HomeScreen({
               onLeaveRoom={onLeaveRoom}
             />
           ) : view === "hub" ? (
-            <section className="view-enter mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <section className="view-enter mx-auto flex w-full max-w-5xl flex-col gap-4 sm:gap-5">
               <div className="text-center">
                 <span className="inline-block rounded-full border border-amber-500/35 bg-stone-950/80 px-3.5 py-1 font-cinzel text-[10px] font-bold tracking-[0.22em] text-amber-300 uppercase">
                   Bozkırın Canlı Tahtı
@@ -329,8 +427,8 @@ export function HomeScreen({
                 <p className="mt-1 text-xs text-stone-400 sm:text-sm">
                   4 Kutsal Şehri fetheden Bozkırın tek hâkimi olur.
                 </p>
-                {onStartTutorial && (
-                  <div className="mt-3 flex justify-center">
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+                  {onStartTutorial && (
                     <button
                       type="button"
                       disabled={!nameCheck.ok}
@@ -340,8 +438,16 @@ export function HomeScreen({
                       <GraduationCap className="h-4 w-4 text-amber-300" />
                       ÖĞRETİCİYİ OYNA (REHBERLİ EĞİTİM)
                     </button>
-                  </div>
-                )}
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setInfoPopup("rules")}
+                    className="press-feedback inline-flex items-center gap-2 rounded-full border border-rose-400/55 bg-rose-950/50 px-4 py-2 font-cinzel text-xs font-bold tracking-wider text-amber-100 shadow-lg hover:border-amber-300 hover:bg-rose-900/60"
+                  >
+                    <ScrollText className="h-4 w-4 text-amber-300" />
+                    DESTAN &amp; KURALLAR (4/10 KUTSAL ŞEHİR)
+                  </button>
+                </div>
               </div>
 
               {/* 4 TEMEL OYUN MODU KARTI (Hızlı Maç Ana Mod Olarak İlk Sırada) */}
@@ -431,6 +537,9 @@ export function HomeScreen({
                   </div>
                 </button>
               </div>
+
+              {/* BOZKIR DESTANI (LORE) VE KURULTAY KURALLARI */}
+              <LoreAndRulesCodex />
             </section>
           ) : (
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
@@ -572,11 +681,12 @@ export function HomeScreen({
             infoPopup === "leaderboard"
               ? "Bozkır Sıralaması"
               : infoPopup === "rules"
-                ? "Kutsal Şehir Kuralları"
+                ? "Bozkır Destanı & Oyun Kuralları"
                 : infoPopup === "shop"
                   ? "Bozkır Pazarı (Yakında)"
                   : "Nasıl Oynanır?"
           }
+          maxWidth={infoPopup === "rules" ? "max-w-3xl" : "max-w-md"}
           onClose={() => setInfoPopup(null)}
         >
           {infoPopup === "leaderboard" && (
@@ -584,13 +694,7 @@ export function HomeScreen({
               Küresel Bozkır Dereceli Sıralaması yakında aktif olacak. Şimdilik Dereceli lobilerde 4 Kutsal Şehir zaferi toplayarak pratik yapabilirsin; kendi yerel istatistiklerin Profil penceresinde tutulur.
             </p>
           )}
-          {infoPopup === "rules" && (
-            <ul className="list-disc space-y-2 pl-4 text-xs text-stone-300">
-              <li>Haritada bulunan Kutsal Şehirlerden <strong className="text-amber-300">4 tanesini</strong> ele geçiren Kağan oyunu kazanır.</li>
-              <li>3 normal şehrini feda edip sahipsiz 1 Kutsal Şehir ile takas edebilirsin.</li>
-              <li>Akınlar zar düellosu ve müdahale / iptal kartı zinciriyle çözülür.</li>
-            </ul>
-          )}
+          {infoPopup === "rules" && <LoreAndRulesCodex isModal />}
           {infoPopup === "howto" && (
             <ul className="list-disc space-y-2 pl-4 text-xs text-stone-300">
               <li>Sağ üstten profilini düzenle, ardından <strong className="text-amber-300">Hızlı Maç</strong> veya <strong className="text-amber-300">Lobiler</strong> üzerinden oyuna katıl.</li>
