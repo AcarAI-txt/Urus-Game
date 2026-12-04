@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, Crown, Download, GraduationCap, Layers, Lock, LogOut, MessageSquarePlus, Pencil, ScrollText, Settings, Shield, ShieldAlert, ShoppingBag, Star, Swords, Trophy, Users, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, Bot, Crown, Download, GraduationCap, Layers, Lock, LogOut, MessageSquarePlus, Pencil, ScrollText, Settings, Shield, ShieldAlert, ShoppingBag, Sparkles, Star, Swords, Trophy, Users, VolumeX, Zap } from "lucide-react";
 import type { QuickMatchOpponentSlot } from "../ambientLobbies";
 import { AI_ROSTER } from "../aiEngine";
 import { getAvatarById } from "../avatarsData";
@@ -162,6 +162,21 @@ function LoreAndRulesCodex({ isModal = false }: { isModal?: boolean }) {
             </div>
           );
         })}
+      </div>
+
+      {/* EVREN ÖLÇEĞİNDE İHTİMAL HESAPLAMASI NOTU */}
+      <div className="mt-3.5 rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-950/45 via-stone-950/90 to-rose-950/35 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-cinzel text-xs font-bold tracking-wider text-amber-300 uppercase">
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Sonsuz Tekrar Oynanabilirlik (Matematiksel Gerçek)
+          </span>
+          <span className="rounded-full border border-amber-400/50 bg-black/60 px-2.5 py-0.5 font-cinzel text-[10px] font-bold text-amber-200">
+            10⁵⁸⁵+ Olası Maç (Satranç: 10¹²⁰)
+          </span>
+        </div>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-stone-200">
+          Her el <strong className="text-amber-200">43.758 farklı Kutsal Şehir haritasından</strong> biriyle (<span className="text-stone-400">18&apos;in 10&apos;lu kombinasyonu</span>) ve <strong className="text-amber-200">248 kartlık destenin 248! (≈ 10⁴⁸⁷) farklı sıralamasıyla</strong> başlar. Tek bir zar atılmadan bile <strong className="text-amber-300">10⁴⁹²</strong>&apos;den fazla açılış dizilimi vardır; 60+ zar atışı ve düello kararları eklendiğinde toplam olası maç sayısı <strong className="text-amber-300">10⁵⁸⁵</strong>&apos;i (1&apos;in yanında 585 sıfır!) aşar. Evrenin yaşı yalnızca ~4,35 × 10¹⁷ saniyedir — yani <strong className="text-amber-100">evrenin başlangıcından beri her saniye yeni bir URUŞ eli oynansa bile, bir el asla diğeriyle aynı olmaz!</strong>
+        </p>
       </div>
     </div>
   );
@@ -538,8 +553,26 @@ export function HomeScreen({
                 </button>
               </div>
 
-              {/* BOZKIR DESTANI (LORE) VE KURULTAY KURALLARI */}
-              <LoreAndRulesCodex />
+              {/* EVREN ÖLÇEĞİ İHTİMAL VİTRİNİ (Kompakt, Tıklayınca Destan & Kurallar Kitabını Açar) */}
+              <button
+                type="button"
+                onClick={() => setInfoPopup("rules")}
+                className="press-feedback group mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-stone-950/85 px-4 py-2.5 text-left transition hover:border-amber-400/65"
+                title="Detaylı Destan, Kurallar ve Matematiksel Hesabı Gör"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-400/45 bg-amber-950/60 text-amber-300">
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                  <p className="text-xs leading-snug text-stone-300">
+                    <strong className="font-cinzel text-amber-200">10⁵⁸⁵+ Olasılık · Satrançtan (10¹²⁰) Katbekat Fazla:</strong>{" "}
+                    Evrenin başlangıcından beri her saniye oynansa bile iki URUŞ eli asla aynı olmaz (43.758 Kutsal Harita · 248 Kader Kartı).
+                  </p>
+                </div>
+                <span className="shrink-0 font-cinzel text-[11px] font-bold tracking-wider text-amber-300 group-hover:text-amber-200">
+                  Kuralları Aç →
+                </span>
+              </button>
             </section>
           ) : (
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
