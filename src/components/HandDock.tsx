@@ -210,7 +210,7 @@ export function HandDock({
         ) : (
           <span className="text-[0.55rem] sm:text-[0.58rem] text-stone-400">Hamle bekleniyor</span>
         )}
-        <span className="hidden md:inline-flex items-center gap-1 border-l border-amber-500/25 pl-2 font-sans text-[0.56rem]">
+        <span className="hand-legend-badges hidden md:inline-flex items-center gap-1 border-l border-amber-500/25 pl-2 font-sans text-[0.56rem]">
           <span className="rounded border border-rose-500/50 bg-rose-950/75 px-1 text-rose-200">⚔️ Akın</span>
           <span className="rounded border border-sky-500/50 bg-sky-950/75 px-1 text-sky-200">🛡️ Savunma</span>
           <span className="rounded border border-amber-400/50 bg-amber-950/75 px-1 text-amber-200">🎲 +Zar</span>
@@ -223,7 +223,7 @@ export function HandDock({
           Elinde kart yok — zar sonrası her tur 100 Asker ile kart çekebilirsin.
         </div>
       ) : (
-        <div className="hand-scroll-row scrollbar-none relative flex w-full max-w-full items-end justify-center gap-1 sm:gap-3 overflow-x-auto sm:overflow-visible px-1 pt-1.5 sm:pt-2 pb-1">
+        <div className="hand-scroll-row scrollbar-none relative flex w-full max-w-full items-end justify-start sm:justify-center gap-1.5 sm:gap-3 overflow-x-auto lg:overflow-visible px-1 pt-1.5 sm:pt-2 pb-1">
           {player.hand.map((cid, i) => {
             const card = cardById(cid);
             if (!card) return null;

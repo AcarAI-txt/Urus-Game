@@ -79,6 +79,7 @@ import {
   type QuickMatchOpponentSlot,
 } from "./ambientLobbies";
 import { recordLocalCardPlay } from "./playerStats";
+import { getInstallPlatformHint, usePwaInstall } from "./pwaInstall";
 import { Die, faceRotation } from "./Dice";
 import {
   getDefaultWsUrl,
@@ -331,6 +332,7 @@ export function GameBoard() {
   const [tutorialStep, setTutorialStep] = useState<number | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [iosFsHint, setIosFsHint] = useState(false);
+  const pwa = usePwaInstall();
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -351,11 +353,17 @@ export function GameBoard() {
         await el.requestFullscreen();
       } else if (el.webkitRequestFullscreen) {
         await el.webkitRequestFullscreen();
+      } else if (pwa.hasPrompt) {
+        await pwa.triggerInstall();
       } else {
         setIosFsHint((v) => !v);
       }
     } catch {
-      setIosFsHint((v) => !v);
+      if (pwa.hasPrompt) {
+        await pwa.triggerInstall();
+      } else {
+        setIosFsHint((v) => !v);
+      }
     }
   }
 
@@ -12347,7 +12355,7 @@ export function GameBoard() {
           </div>
           {iosFsHint && (
             <div className="flex items-center justify-between gap-2 rounded border border-amber-400/50 bg-stone-950/95 px-2.5 py-1 text-[0.6rem] text-amber-100">
-              <span>📱 iPhone/Safari tam ekran için alttan <strong>Paylaş → Ana Ekrana Ekle</strong> yapabilirsin; telefonunu yan çevirerek geniş ekran oynayabilirsin.</span>
+              <span>📱 {getInstallPlatformHint()} Yatay mod için cihazını yan çevirebilirsin.</span>
               <button type="button" onClick={() => setIosFsHint(false)} className="shrink-0 text-stone-400 hover:text-white" aria-label="İpucunu Kapat">
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -12365,7 +12373,7 @@ export function GameBoard() {
                   key={p.id}
                   type="button"
                   onClick={() => setMobileDrawerOpen(true)}
-                  className={`flex flex-col items-start rounded border px-1.5 py-0.5 text-left transition ${
+                  className={`mobile-landscape-player-chip flex flex-col items-start rounded border px-1.5 py-0.5 text-left transition ${
                     isCurrent
                       ? "border-amber-400/85 bg-amber-950/60 shadow-[0_0_10px_rgba(212,175,90,0.35)]"
                       : "border-amber-500/25 bg-black/65"
@@ -12376,7 +12384,7 @@ export function GameBoard() {
                     <span className="truncate font-display text-[0.58rem] font-bold text-parchment">
                       {p.name.split(" ")[0]}
                     </span>
-                    <span className="ml-auto shrink-0 text-[0.48rem] text-stone-400">
+                    <span className="mobile-landscape-player-role ml-auto shrink-0 text-[0.48rem] text-stone-400">
                       {isAmbientWatch ? "OYN" : aiPlayers[p.id] ? (quickMaskedSeats[p.id] ? "RKP" : "YZ") : p.id === mySeat ? "SEN" : "RKP"}
                     </span>
                   </div>
@@ -12426,7 +12434,7 @@ export function GameBoard() {
                   return (
                     <div
                       key={sc.uid}
-                      className={`pointer-events-auto relative flex min-w-0 flex-1 max-w-[330px] items-center gap-1.5 rounded-lg border bg-black/95 pr-6 pl-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.92)] backdrop-blur-sm transition-opacity ${
+                      className={`pointer-events-auto relative flex min-w-0 flex-1 max-w-[330px] items-center gap-1.5 rounded-lg border bg-black/95 pr-6 pl-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.92)] transition-opacity ${
                         sc.role === "reaction" ? "border-rose-400/90 ring-1 ring-rose-500/45" : roleMeta.borderClass
                       } ${phaseType === "lingering" ? "opacity-90" : "opacity-100"}`}
                     >

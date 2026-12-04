@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ArrowLeft, Bot, GraduationCap, Layers, Lock, LogOut, MessageSquarePlus, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
+import { ArrowLeft, Bot, Download, GraduationCap, Layers, Lock, LogOut, MessageSquarePlus, Pencil, Settings, ShieldAlert, ShoppingBag, Trophy, Users, VolumeX, Zap } from "lucide-react";
 import type { QuickMatchOpponentSlot } from "../ambientLobbies";
 import { AI_ROSTER } from "../aiEngine";
 import { getAvatarById } from "../avatarsData";
 import { validatePlayerName } from "../nameFilter";
 import { readLocalStats } from "../playerStats";
+import { getInstallPlatformHint, usePwaInstall } from "../pwaInstall";
 import { getAudioPrefs, type AudioPrefs } from "../sound";
 import type { GameMode, PublicLobbySummary, RoomInfo } from "../multiplayer";
 import { AvatarPickerModal } from "./AvatarPickerModal";
@@ -101,7 +102,18 @@ export function HomeScreen({
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [infoPopup, setInfoPopup] = useState<InfoModalKind>(null);
+  const [installHintText, setInstallHintText] = useState<string | null>(null);
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>(() => getAudioPrefs());
+  const pwa = usePwaInstall();
+
+  const handleInstallClick = async () => {
+    const res = await pwa.triggerInstall();
+    if (res === "manual") {
+      setInstallHintText(getInstallPlatformHint());
+    } else if (res === "accepted") {
+      setInstallHintText(null);
+    }
+  };
 
   const stats = readLocalStats();
   const nameCheck = validatePlayerName(name);
@@ -118,15 +130,15 @@ export function HomeScreen({
       role="main"
       aria-label="URUŞ Ana Giriş Ekranı"
     >
-      {/* Bozkır Arka Plan */}
-      <div className="pointer-events-none fixed inset-0 z-0">
+      {/* Bozkır Arka Plan (mobil/tablet GPU dostu tek katman) */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-stone-950">
         <img
           src="/bg-steppe.jpg"
           alt="URUŞ Kadim Bozkır Arka Planı"
-          className="h-full w-full scale-105 object-cover object-center"
+          decoding="async"
+          className="h-full w-full object-cover object-center opacity-75"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/75 to-stone-950/45 mix-blend-multiply" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent,_rgba(12,10,9,0.72)_55%,_rgba(0,0,0,0.94)_100%)]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-stone-950/60 to-black/95" />
       </div>
 
       {/* Ana Konteyner */}
@@ -138,7 +150,7 @@ export function HomeScreen({
         }}
       >
         {/* SADE ÜST BAR */}
-        <header className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-stone-950/85 px-3.5 py-2.5 backdrop-blur-md gilded-border">
+        <header className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-stone-950/92 px-3.5 py-2.5 gilded-border">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/45 bg-gradient-to-b from-stone-900 to-black shadow-inner">
               <svg
@@ -206,6 +218,7 @@ export function HomeScreen({
               <img
                 src={myAvatar.img}
                 alt={myAvatar.name}
+                decoding="async"
                 className="h-8 w-8 shrink-0 rounded-lg border border-amber-400/60 object-cover object-top"
               />
               <div className="min-w-0 flex-1 pr-0.5">
@@ -336,7 +349,7 @@ export function HomeScreen({
                 <button
                   type="button"
                   onClick={() => openMode("quick")}
-                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-b from-amber-950/35 to-stone-950/90 p-5 text-left backdrop-blur-md gilded-border-active"
+                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-b from-amber-950/45 to-stone-950/95 p-5 text-left gilded-border-active"
                 >
                   <div className="flex w-full items-center justify-between">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-400/60 bg-amber-500/20 text-amber-200">
@@ -358,7 +371,7 @@ export function HomeScreen({
                   type="button"
                   disabled
                   aria-disabled="true"
-                  className="flex cursor-not-allowed flex-col justify-between gap-4 rounded-2xl border border-stone-800/80 bg-stone-950/65 p-5 text-left opacity-75 backdrop-blur-md"
+                  className="flex cursor-not-allowed flex-col justify-between gap-4 rounded-2xl border border-stone-800/85 bg-stone-950/90 p-5 text-left opacity-75"
                 >
                   <div className="flex w-full items-center justify-between">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-stone-700 bg-stone-900 text-stone-400">
@@ -379,7 +392,7 @@ export function HomeScreen({
                 <button
                   type="button"
                   onClick={() => openMode("ai")}
-                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-stone-950/85 p-5 text-left backdrop-blur-md gilded-border"
+                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-stone-950/92 p-5 text-left gilded-border"
                 >
                   <div className="flex w-full items-center justify-between">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-cyan-500/45 bg-cyan-950/45 text-cyan-300">
@@ -400,7 +413,7 @@ export function HomeScreen({
                 <button
                   type="button"
                   onClick={() => openMode("lobbies")}
-                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-stone-950/85 p-5 text-left backdrop-blur-md gilded-border"
+                  className="mode-card flex flex-col justify-between gap-4 rounded-2xl bg-stone-950/92 p-5 text-left gilded-border"
                 >
                   <div className="flex w-full items-center justify-between">
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-950/45 text-emerald-300">
@@ -498,11 +511,29 @@ export function HomeScreen({
             <button type="button" onClick={() => setInfoPopup("shop")} className="hover:text-amber-300">
               Bozkır Pazarı
             </button>
+            {!pwa.standalone && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className="inline-flex items-center gap-1 rounded border border-emerald-500/45 bg-emerald-950/50 px-2 py-0.5 font-semibold text-emerald-200 hover:border-emerald-300"
+                title="Tam ekran uygulama olarak ana ekrana ekle"
+              >
+                <Download className="h-3 w-3" /> Ana Ekrana Ekle
+              </button>
+            )}
             <button type="button" onClick={() => setShowFeedbackModal(true)} className="font-semibold text-amber-300 hover:text-amber-200">
               Geri Bildirim Yolla
             </button>
           </div>
         </footer>
+        {installHintText && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/45 bg-stone-950 px-3 py-2 text-xs text-emerald-100">
+            <span>📱 {installHintText}</span>
+            <button type="button" onClick={() => setInstallHintText(null)} className="shrink-0 font-bold text-stone-400 hover:text-white">
+              ✕
+            </button>
+          </div>
+        )}
       </div>
 
       {showProfileModal && (
